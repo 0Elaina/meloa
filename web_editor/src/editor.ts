@@ -1,5 +1,6 @@
 import { Crepe } from '@milkdown/crepe';
 import { postBridgeEvent } from './bridge';
+import { createImageAssetHandlers } from './image_assets';
 import { applyEditorTheme } from './theme';
 import type {
   EditorLoadPayload,
@@ -14,6 +15,7 @@ export async function mountEditor(
 ): Promise<MeloaEditorGlobalApi> {
   let currentDocId = '';
   let revision = 0;
+  const imageAssets = createImageAssetHandlers();
 
   const crepe = new Crepe({
     root,
@@ -26,6 +28,15 @@ export async function mountEditor(
       [Crepe.Feature.Placeholder]: {
         text: '开始写作, 输入 / 插入内容...',
         mode: 'doc',
+      },
+      [Crepe.Feature.ImageBlock]: {
+        proxyDomURL: imageAssets.proxyDomURL,
+        onUpload: imageAssets.onUpload,
+        blockUploadButton: '上传图片',
+        blockConfirmButton: '确认',
+        blockCaptionPlaceholderText: '输入图片说明',
+        blockUploadPlaceholderText: '或粘贴图片链接',
+        inlineUploadPlaceholderText: '或粘贴图片链接',
       },
     },
   });
@@ -52,6 +63,10 @@ export async function mountEditor(
     loadDocument(payload: EditorLoadPayload): void {
       currentDocId = payload.docId;
       revision = 0;
+      imageAssets.setContext({
+        docId: payload.docId,
+        assetServerBaseUrl: payload.assetServerBaseUrl,
+      });
       crepe.setMarkdown(payload.markdown, {
         addToHistory: false,
         origin: LOAD_ORIGIN,
