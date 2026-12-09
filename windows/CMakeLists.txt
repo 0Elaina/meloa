@@ -33,8 +33,10 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 add_definitions(-DUNICODE -D_UNICODE)
 
 # Force UTF-8 source and execution charset on MSVC to prevent C4819 on CP936 Windows
+# Silence STL1011 on MSVC 14.52+ triggered by flutter_inappwebview_windows experimental coroutine headers
 if(MSVC)
   add_compile_options(/utf-8)
+  add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 endif()
 
 # Compilation settings that should be applied to most targets.
