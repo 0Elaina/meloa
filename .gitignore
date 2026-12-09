@@ -1,0 +1,67 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# Local environment & AI assistant docs
+.env
+.env.*
+!.env.example
+/AGENTS.md
+/CONTEXT.md
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication & obfuscation
+app.*.symbols
+app.*.map.json
+
+# Android build artifacts
+/android/build/
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Meloa generated & portable runtime files
+**/*.g.dart
+**/*.freezed.dart
+/assets/editor/
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Web editor dependencies & caches
+web_editor/node_modules/
+web_editor/dist/
+web_editor/.vite/
+web_editor/*.tsbuildinfo
