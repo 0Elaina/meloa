@@ -77,7 +77,7 @@ final class LocalImageAssetHandler {
     _customWriter = writer;
   }
 
-  /// 读取当前文档相对路径本地图片 (带规范化路径穿越校验)
+  /// 读取本地图片 (支持相对路径与桌面端绝对路径, 强制图片后缀白名单校验)
   Future<void> serve(HttpRequest request) async {
     final docPath = request.uri.queryParameters[AssetServerKeys.doc] ?? '';
     final src = request.uri.queryParameters[AssetServerKeys.src] ?? '';
@@ -94,10 +94,8 @@ final class LocalImageAssetHandler {
       }
     }
 
-    final decodedSrc = Uri.decodeComponent(src);
-    final baseDir = p.canonicalize(p.dirname(docPath));
-    final resolvedPath = p.canonicalize(p.join(baseDir, decodedSrc));
-    if (!p.isWithin(baseDir, resolvedPath)) {
+    final resolvedPath = _resolveLocalImagePath(docPath: docPath, rawSrc: src);
+    if (resolvedPath == null || !_isAllowedImagePath(resolvedPath)) {
       await _sendStatus(request.response, HttpStatus.forbidden);
       return;
     }
@@ -183,6 +181,55 @@ final class LocalImageAssetHandler {
     final targetFile = File(p.join(targetDir.path, fileName));
     await targetFile.writeAsBytes(bytes, flush: true);
     return p.posix.join(_imageAssetsDir, fileName);
+  }
+
+  static String? _resolveLocalImagePath({
+    required String docPath,
+    required String rawSrc,
+  }) {
+    final trimmed = rawSrc.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+
+    final parsedUri = Uri.tryParse(trimmed);
+    if (parsedUri != null && parsedUri.scheme.toLowerCase() == 'file') {
+      try {
+        final cleanUri = parsedUri.hasQuery || parsedUri.hasFragment
+            ? Uri(
+                scheme: 'file',
+                host: parsedUri.host,
+                pathSegments: parsedUri.pathSegments,
+              )
+            : parsedUri;
+        return p.canonicalize(cleanUri.toFilePath(windows: Platform.isWindows));
+      } on UnsupportedError {
+        return null;
+      } on ArgumentError {
+        return null;
+      }
+    }
+
+    if (parsedUri != null && parsedUri.scheme.length > 1) {
+      return null;
+    }
+
+    final decodedSrc = _tryDecodeComponent(trimmed);
+    final baseDir = p.canonicalize(p.dirname(docPath));
+    return p.canonicalize(p.join(baseDir, decodedSrc));
+  }
+
+  static String _tryDecodeComponent(String raw) {
+    try {
+      return Uri.decodeComponent(raw);
+    } on ArgumentError {
+      return raw;
+    }
+  }
+
+  static bool _isAllowedImagePath(String filePath) {
+    final ext = p.extension(filePath).toLowerCase().replaceFirst('.', '');
+    return AssetServerLimits.allowedImageExtensions.contains(ext);
   }
 
   static String _normalizeDirName(String dirName) {
