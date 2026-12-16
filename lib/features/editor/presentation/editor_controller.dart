@@ -12,6 +12,7 @@ import 'package:meloa/core/storage/settings_store.dart';
 import 'package:meloa/features/editor/data/editor_bridge.dart';
 import 'package:meloa/features/editor/domain/editor_constants.dart';
 import 'package:meloa/features/editor/domain/editor_models.dart';
+import 'package:meloa/features/workspace/data/recent_files_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -133,6 +134,9 @@ class EditorController extends _$EditorController {
       _savedRevision = 0;
       _diskModifiedAt = diskMtime;
       state = EditorDocumentState(filePath: normalizedPath);
+      unawaited(
+        ref.read(recentFilesRepositoryProvider).recordOpened(normalizedPath),
+      );
       return true;
     } catch (error, stackTrace) {
       ref
