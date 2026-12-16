@@ -10,7 +10,6 @@ import 'package:meloa/core/logging/app_logger.dart';
 import 'package:meloa/core/server/local_asset_server.dart';
 import 'package:meloa/core/storage/settings_store.dart';
 import 'package:meloa/features/editor/data/editor_bridge.dart';
-import 'package:meloa/features/editor/domain/editor_constants.dart';
 import 'package:meloa/features/editor/domain/editor_models.dart';
 import 'package:meloa/features/workspace/data/recent_files_repository.dart';
 import 'package:path/path.dart' as p;
@@ -388,14 +387,9 @@ class EditorController extends _$EditorController {
             !state.hasExternalConflict) {
           _scheduleAutoSave();
         }
-      case EditorShortcutEvent(:final action):
-        if (action == EditorShortcutAction.save) {
-          if (state.hasExternalConflict) {
-            AppNotifier.showWarning('文件已被外部修改, 请在顶部冲突栏选择重新加载或覆盖保存');
-            return;
-          }
-          unawaited(saveNow(showFeedback: true));
-        }
+      case EditorShortcutEvent():
+        // 全局快捷键统一由宿主页面结合上下文分发, 避免与菜单/弹窗动作重复触发
+        break;
       case EditorOpenExternalLinkEvent(:final url):
         unawaited(Clipboard.setData(ClipboardData(text: url)));
         AppNotifier.showInfo('已复制外链地址: $url');

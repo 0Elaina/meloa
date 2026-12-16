@@ -3,28 +3,36 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
+import 'package:meloa/app/widgets/meloa_brand_mark.dart';
 import 'package:meloa/core/storage/settings_store.dart';
 import 'package:window_manager/window_manager.dart';
 
-/// Windows 桌面自定义无边框紧凑标题栏, 默认透明通顶并与窗口尺寸防抖持久化联动
+/// Windows 桌面自定义无边框紧凑标题栏, 独立划分品牌/菜单栏/可拖拽居中区与窗口控制按钮
 class DesktopTitleBar extends ConsumerStatefulWidget {
   const DesktopTitleBar({
     super.key,
     this.leading,
+    this.menuBar,
     this.center,
+    this.trailing,
     this.backgroundColor,
     this.showBottomBorder = false,
   });
 
   static const double height = 38;
 
-  /// 左侧自定义插槽, 未传时展示轻量品牌标识
+  /// 左侧品牌或未来侧边栏开关插槽
   final Widget? leading;
 
-  /// 中间扩展插槽, 后续直接承接多标签页栏
+  /// 原生应用菜单栏插槽 (置于拖拽区外, 避免菜单悬停/点击与窗口拖拽冲突)
+  final Widget? menuBar;
+
+  /// 中间可拖拽居中插槽, 展示当前文档状态或未来标签栏
   final Widget? center;
+
+  /// 窗口按钮左侧的可选辅助操作插槽
+  final Widget? trailing;
 
   /// 自定义背景色, 默认透明与底层画布无缝融合
   final Color? backgroundColor;
@@ -134,37 +142,21 @@ class _DesktopTitleBarState extends ConsumerState<DesktopTitleBar>
           DragToMoveArea(
             child:
                 widget.leading ??
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.feather, size: 14, color: tokens.accent),
-                      const SizedBox(width: 7),
-                      Text(
-                        'Meloa',
-                        style: TextStyle(
-                          color: tokens.textSecondary,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ],
-                  ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: MeloaBrandMark(size: 16),
                 ),
           ),
+          if (widget.menuBar != null) widget.menuBar!,
           Expanded(
             child: DragToMoveArea(
               child: SizedBox(
                 height: double.infinity,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: widget.center ?? const SizedBox.shrink(),
-                ),
+                child: Center(child: widget.center ?? const SizedBox.shrink()),
               ),
             ),
           ),
+          if (widget.trailing != null) widget.trailing!,
           WindowCaptionButton.minimize(
             brightness: brightness,
             onPressed: () => windowManager.minimize(),

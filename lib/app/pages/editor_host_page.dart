@@ -6,14 +6,25 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
+import 'package:meloa/app/widgets/desktop_menu_bar.dart';
 import 'package:meloa/app/widgets/desktop_title_bar.dart';
 import 'package:meloa/app/widgets/editor_empty_state.dart';
+import 'package:meloa/app/widgets/meloa_brand_mark.dart';
+import 'package:meloa/app/widgets/shortcuts_dialog.dart';
+import 'package:meloa/core/feedback/app_notifier.dart';
 import 'package:meloa/core/lifecycle/app_lifecycle_coordinator.dart';
+import 'package:meloa/core/paths/app_paths.dart';
+import 'package:meloa/core/storage/app_settings.dart';
+import 'package:meloa/core/storage/settings_store.dart';
+import 'package:meloa/features/editor/data/editor_bridge.dart';
+import 'package:meloa/features/editor/domain/editor_constants.dart';
 import 'package:meloa/features/editor/domain/editor_models.dart';
 import 'package:meloa/features/editor/presentation/editor_controller.dart';
 import 'package:meloa/features/editor/presentation/editor_file_actions.dart';
 import 'package:meloa/features/editor/presentation/editor_webview.dart';
 import 'package:meloa/features/settings/presentation/settings_entry.dart';
+import 'package:meloa/features/settings/presentation/settings_shell.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// 空态起步的单文档编辑器宿主页面, 首次打开文档后懒挂载并常驻复用唯一 WebView
 class EditorHostPage extends ConsumerStatefulWidget {
@@ -24,8 +35,11 @@ class EditorHostPage extends ConsumerStatefulWidget {
 }
 
 class _EditorHostPageState extends ConsumerState<EditorHostPage> {
+  static const double _fontSizeStep = 2.0;
+
   bool _webViewMounted = false;
   VoidCallback? _unregisterBeforeClose;
+  StreamSubscription<EditorBridgeEvent>? _bridgeEventSub;
 
   @override
   void initState() {
@@ -33,12 +47,19 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     _unregisterBeforeClose = ref
         .read(appLifecycleCoordinatorProvider)
         .registerBeforeCloseHook(_handleBeforeClose);
+    _bridgeEventSub = ref.read(editorBridgeProvider).events.listen((event) {
+      if (event is EditorShortcutEvent && mounted) {
+        _dispatchShortcut(event.action);
+      }
+    });
   }
 
   @override
   void dispose() {
     _unregisterBeforeClose?.call();
     _unregisterBeforeClose = null;
+    unawaited(_bridgeEventSub?.cancel());
+    _bridgeEventSub = null;
     super.dispose();
   }
 
@@ -49,8 +70,43 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     return EditorFileActions.confirmCanLeaveDocument(context, ref);
   }
 
+  void _dispatchShortcut(EditorShortcutAction action) {
+    final editorState = ref.read(editorControllerProvider);
+    final busy = editorState.isLoading;
+    switch (action) {
+      case EditorShortcutAction.save:
+        if (!busy && editorState.hasDocument && !editorState.isSaving) {
+          _saveFile();
+        }
+      case EditorShortcutAction.newFile:
+        if (!busy) {
+          _createFile();
+        }
+      case EditorShortcutAction.openFile:
+        if (!busy) {
+          _openFile();
+        }
+      case EditorShortcutAction.closeDocument:
+        if (!busy && editorState.hasDocument) {
+          _closeFile();
+        }
+      case EditorShortcutAction.openSettings:
+        _openSettings();
+      case EditorShortcutAction.zoomIn:
+        _adjustFontSize(_fontSizeStep);
+      case EditorShortcutAction.zoomOut:
+        _adjustFontSize(-_fontSizeStep);
+      case EditorShortcutAction.zoomReset:
+        _resetFontSize();
+    }
+  }
+
   void _openFile() {
     unawaited(EditorFileActions.pickAndOpenFile(context, ref));
+  }
+
+  void _openRecentFile(String filePath) {
+    unawaited(EditorFileActions.openRecentFile(context, ref, filePath));
   }
 
   void _createFile() {
@@ -77,8 +133,41 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     unawaited(EditorFileActions.closeCurrentDocument(context, ref));
   }
 
-  void _openSettings() {
-    unawaited(showMeloaSettings(context));
+  void _openSettings([
+    SettingsCategory category = SettingsCategory.appearance,
+  ]) {
+    unawaited(showMeloaSettings(context, initialCategory: category));
+  }
+
+  void _execEditCommand(EditorEditCommand command) {
+    unawaited(ref.read(editorBridgeProvider).execCommand(command));
+  }
+
+  void _adjustFontSize(double delta) {
+    unawaited(
+      ref
+          .read(settingsControllerProvider.notifier)
+          .update((s) => s.copyWith(fontSize: s.fontSize + delta)),
+    );
+  }
+
+  void _resetFontSize() {
+    unawaited(
+      ref
+          .read(settingsControllerProvider.notifier)
+          .update(
+            (s) => s.copyWith(fontSize: AppSettingsBounds.defaultFontSize),
+          ),
+    );
+  }
+
+  Future<void> _openDataDir() async {
+    final dataDir = ref.read(appPathsProvider).dataDir.path;
+    try {
+      await Process.start('explorer.exe', [dataDir]);
+    } catch (_) {
+      AppNotifier.showError('无法打开数据目录: $dataDir');
+    }
   }
 
   @override
@@ -93,10 +182,22 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
 
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyS, control: true):
-            _saveFile,
-        const SingleActivator(LogicalKeyboardKey.comma, control: true):
-            _openSettings,
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): () =>
+            _dispatchShortcut(EditorShortcutAction.save),
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true): () =>
+            _dispatchShortcut(EditorShortcutAction.newFile),
+        const SingleActivator(LogicalKeyboardKey.keyO, control: true): () =>
+            _dispatchShortcut(EditorShortcutAction.openFile),
+        const SingleActivator(LogicalKeyboardKey.keyW, control: true): () =>
+            _dispatchShortcut(EditorShortcutAction.closeDocument),
+        const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
+            _dispatchShortcut(EditorShortcutAction.openSettings),
+        const SingleActivator(LogicalKeyboardKey.equal, control: true): () =>
+            _dispatchShortcut(EditorShortcutAction.zoomIn),
+        const SingleActivator(LogicalKeyboardKey.minus, control: true): () =>
+            _dispatchShortcut(EditorShortcutAction.zoomOut),
+        const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
+            _dispatchShortcut(EditorShortcutAction.zoomReset),
       },
       child: Focus(
         autofocus: true,
@@ -107,7 +208,31 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
                     DesktopTitleBar(
                       backgroundColor: tokens.sidebarBackground,
                       showBottomBorder: true,
-                      center: _buildDesktopToolbar(context, editorState),
+                      menuBar: DesktopMenuBar(
+                        onNewFile: _createFile,
+                        onOpenFile: _openFile,
+                        onOpenRecentFile: _openRecentFile,
+                        onSaveFile: _saveFile,
+                        onReloadFile: _reloadFile,
+                        onCloseFile: _closeFile,
+                        onOpenSettings: _openSettings,
+                        onExitApp: () => unawaited(windowManager.close()),
+                        onEditCommand: _execEditCommand,
+                        onZoomIn: () => _adjustFontSize(_fontSizeStep),
+                        onZoomOut: () => _adjustFontSize(-_fontSizeStep),
+                        onZoomReset: _resetFontSize,
+                        onOpenDataDir: () => unawaited(_openDataDir()),
+                        onShowShortcuts: () =>
+                            unawaited(showShortcutsDialog(context)),
+                      ),
+                      center: editorState.hasDocument
+                          ? _DocumentStatusChip(
+                              editorState: editorState,
+                              onClose: editorState.isLoading
+                                  ? null
+                                  : _closeFile,
+                            )
+                          : null,
                     ),
                     Expanded(child: body),
                   ],
@@ -126,6 +251,8 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     final emptyState = EditorEmptyState(
       onOpenFile: busy ? null : _openFile,
       onCreateFile: busy ? null : _createFile,
+      onOpenSettings: _openSettings,
+      onOpenRecentFile: busy ? null : _openRecentFile,
     );
     return Column(
       children: [
@@ -159,50 +286,6 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     );
   }
 
-  Widget _buildDesktopToolbar(
-    BuildContext context,
-    EditorDocumentState editorState,
-  ) {
-    final busy = editorState.isLoading;
-    return Row(
-      children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: editorState.hasDocument
-                ? _DocumentStatusChip(
-                    editorState: editorState,
-                    onClose: busy ? null : _closeFile,
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ),
-        _ToolbarIconButton(
-          icon: LucideIcons.folderOpen,
-          tooltip: '打开文档',
-          onPressed: busy ? null : _openFile,
-        ),
-        _ToolbarIconButton(
-          icon: LucideIcons.filePlus,
-          tooltip: '新建文档',
-          onPressed: busy ? null : _createFile,
-        ),
-        if (editorState.hasDocument)
-          _ToolbarIconButton(
-            icon: LucideIcons.save,
-            tooltip: '保存 (Ctrl+S)',
-            onPressed: (busy || editorState.isSaving) ? null : _saveFile,
-          ),
-        _ToolbarIconButton(
-          icon: LucideIcons.settings,
-          tooltip: '设置 (Ctrl+,)',
-          onPressed: _openSettings,
-        ),
-        const SizedBox(width: 4),
-      ],
-    );
-  }
-
   PreferredSizeWidget _buildMobileAppBar(
     BuildContext context,
     EditorDocumentState editorState,
@@ -216,7 +299,14 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
               editorState: editorState,
               onClose: busy ? null : _closeFile,
             )
-          : Text('Meloa', style: Theme.of(context).textTheme.titleMedium),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const MeloaBrandMark(size: 18),
+                const SizedBox(width: 8),
+                Text('Meloa', style: Theme.of(context).textTheme.titleMedium),
+              ],
+            ),
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
         child: Divider(height: 1, color: tokens.borderSubtle),
@@ -263,43 +353,49 @@ class _DocumentStatusChip extends StatelessWidget {
         ? '未保存'
         : '已保存';
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(LucideIcons.fileText, size: 14, color: tokens.textSecondary),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            editorState.fileName,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelLarge,
-          ),
-        ),
-        if (editorState.isDirty) ...[
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(LucideIcons.fileText, size: 14, color: tokens.textSecondary),
           const SizedBox(width: 6),
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: tokens.accent,
-              shape: BoxShape.circle,
+          Flexible(
+            child: Text(
+              editorState.fileName,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelLarge,
             ),
           ),
+          if (editorState.isDirty) ...[
+            const SizedBox(width: 6),
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: tokens.accent,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ],
+          const SizedBox(width: 8),
+          Text(
+            statusLabel,
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: tokens.textMuted),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: '关闭文档 (Ctrl+W)',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            padding: EdgeInsets.zero,
+            icon: Icon(LucideIcons.x, size: 14, color: tokens.textSecondary),
+            onPressed: onClose,
+          ),
         ],
-        const SizedBox(width: 8),
-        Text(
-          statusLabel,
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall?.copyWith(color: tokens.textMuted),
-        ),
-        const SizedBox(width: 4),
-        _ToolbarIconButton(
-          icon: LucideIcons.x,
-          tooltip: '关闭文档',
-          onPressed: onClose,
-        ),
-      ],
+      ),
     );
   }
 }
@@ -345,31 +441,6 @@ class _ExternalConflictBanner extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ToolbarIconButton extends StatelessWidget {
-  const _ToolbarIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.meloaTokens;
-    return IconButton(
-      tooltip: tooltip,
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-      padding: EdgeInsets.zero,
-      icon: Icon(icon, size: 15, color: tokens.textSecondary),
-      onPressed: onPressed,
     );
   }
 }
