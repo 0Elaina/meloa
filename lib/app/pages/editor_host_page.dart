@@ -44,6 +44,8 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
   static const double _fontSizeStep = 2.0;
 
   bool _webViewMounted = false;
+  int _activeSidebarTransitions = 0;
+  final ValueNotifier<bool> _freezeWebViewSize = ValueNotifier<bool>(false);
   VoidCallback? _unregisterBeforeClose;
   StreamSubscription<EditorBridgeEvent>? _bridgeEventSub;
 
@@ -66,7 +68,17 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     _unregisterBeforeClose = null;
     unawaited(_bridgeEventSub?.cancel());
     _bridgeEventSub = null;
+    _freezeWebViewSize.dispose();
     super.dispose();
+  }
+
+  void _handleSidebarTransitionChanged(bool active) {
+    _activeSidebarTransitions = (_activeSidebarTransitions + (active ? 1 : -1))
+        .clamp(0, 4);
+    final shouldFreeze = _activeSidebarTransitions > 0;
+    if (_freezeWebViewSize.value != shouldFreeze) {
+      _freezeWebViewSize.value = shouldFreeze;
+    }
   }
 
   Future<bool> _handleBeforeClose() async {
@@ -321,6 +333,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
                       minWidth: effectiveMinSide,
                       maxWidth: effectiveMaxSide,
                       onResizeEnd: _resizeLeftSidebar,
+                      onTransitionChanged: _handleSidebarTransitionChanged,
                       child: LeftSidebarPanel(
                         onCreateFile: busy ? null : _createFile,
                         onOpenFile: busy ? null : _openFile,
@@ -330,12 +343,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
                     ),
                     Expanded(
                       child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          settings.sidebarVisible ? 2 : 8,
-                          2,
-                          settings.rightSidebarVisible ? 2 : 8,
-                          2,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: tokens.canvasBackground,
@@ -357,6 +365,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
                       minWidth: effectiveMinSide,
                       maxWidth: effectiveMaxSide,
                       onResizeEnd: _resizeRightSidebar,
+                      onTransitionChanged: _handleSidebarTransitionChanged,
                       child: RightSidebarPanel(
                         onOpenSettings: _openSettings,
                         onZoomIn: () => _adjustFontSize(_fontSizeStep),
@@ -401,7 +410,13 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
                 child: _webViewMounted
                     ? IndexedStack(
                         index: editorState.hasDocument ? 1 : 0,
-                        children: [emptyState, const EditorWebView()],
+                        children: [
+                          emptyState,
+                          FrozenSizeGuard(
+                            freezeListenable: _freezeWebViewSize,
+                            child: const EditorWebView(),
+                          ),
+                        ],
                       )
                     : emptyState,
               ),
