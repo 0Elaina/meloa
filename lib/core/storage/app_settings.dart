@@ -38,6 +38,10 @@ final class AppSettingsBounds {
 
   static final RegExp _windowsDrivePrefix = RegExp(r'^[A-Za-z]:');
   static final RegExp _invalidSegmentChars = RegExp(r'[<>:"|?*\x00-\x1F]');
+  static final RegExp _windowsReservedDeviceName = RegExp(
+    r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$',
+    caseSensitive: false,
+  );
 
   /// 校验本地图片相对目录名, 合法返回 null, 否则返回面向界面的错误提示
   static String? validateImageAssetsDir(String raw) {
@@ -63,6 +67,9 @@ final class AppSettingsBounds {
           segment.endsWith('.') ||
           segment.endsWith(' ')) {
         return '目录名包含非法字符';
+      }
+      if (_windowsReservedDeviceName.hasMatch(segment)) {
+        return '不能使用系统保留目录名 ($segment)';
       }
     }
     return null;

@@ -52,10 +52,12 @@ class DataAboutSection extends ConsumerWidget {
     if (confirmed != true) {
       return;
     }
-    await ref
+    final saved = await ref
         .read(settingsControllerProvider.notifier)
         .update((s) => s.resetPreferences());
-    AppNotifier.showSuccess('已恢复默认设置');
+    if (saved) {
+      AppNotifier.showSuccess('已恢复默认设置');
+    }
   }
 
   @override
