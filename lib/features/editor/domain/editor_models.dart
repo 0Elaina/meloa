@@ -15,6 +15,7 @@ abstract class EditorDocumentState with _$EditorDocumentState {
     @Default(false) bool isLoading,
     @Default(false) bool isDirty,
     @Default(false) bool isSaving,
+    @Default(false) bool hasExternalConflict,
     @Default(0) int revision,
     DateTime? lastSavedAt,
     String? errorMessage,

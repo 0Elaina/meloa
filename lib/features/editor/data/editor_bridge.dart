@@ -13,6 +13,8 @@ part 'editor_bridge.g.dart';
 final class EditorBridge {
   EditorBridge(this._logger);
 
+  static const Duration _readyWaitTimeout = Duration(seconds: 15);
+
   final AppLogger _logger;
   final StreamController<EditorBridgeEvent> _eventsController =
       StreamController<EditorBridgeEvent>.broadcast();
@@ -20,6 +22,7 @@ final class EditorBridge {
   InAppWebViewController? _controller;
   bool _isReady = false;
   EditorLoadPayload? _pendingLoad;
+  Completer<bool>? _pendingLoadCompleter;
   EditorThemePayload? _pendingTheme;
 
   Stream<EditorBridgeEvent> get events => _eventsController.stream;
@@ -43,16 +46,29 @@ final class EditorBridge {
     }
     _controller = null;
     _isReady = false;
+    _completePendingLoad(false);
   }
 
-  /// 向前端注入目标文档, 未就绪时仅保留最新一次请求
-  Future<void> loadDocument(EditorLoadPayload payload) async {
+  /// 向前端注入目标文档并等待渲染确认, 未就绪时挂起等待首帧 ready
+  Future<bool> loadDocument(EditorLoadPayload payload) async {
+    _completePendingLoad(false);
     if (!_isReady || _controller == null) {
+      final completer = Completer<bool>();
       _pendingLoad = payload;
-      return;
+      _pendingLoadCompleter = completer;
+      return completer.future.timeout(
+        _readyWaitTimeout,
+        onTimeout: () {
+          if (identical(_pendingLoadCompleter, completer)) {
+            _pendingLoad = null;
+            _pendingLoadCompleter = null;
+          }
+          _logger.error('等待编辑器 WebView 就绪超时');
+          return false;
+        },
+      );
     }
-    _pendingLoad = null;
-    await _invokeJs('loadDocument', payload.toJson());
+    return _dispatchLoadDocument(payload);
   }
 
   /// 同步外壳主题与排版变量到前端, 同时缓存供重载恢复
@@ -96,7 +112,11 @@ final class EditorBridge {
         return EditorMarkdownSnapshot.fromJson(Map<String, Object?>.from(raw));
       }
     } catch (error, stackTrace) {
-      _logger.error('拉取编辑器 Markdown 快照失败', error: error, stackTrace: stackTrace);
+      _logger.error(
+        '拉取编辑器 Markdown 快照失败',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
     return null;
   }
@@ -104,7 +124,36 @@ final class EditorBridge {
   void dispose() {
     _controller = null;
     _isReady = false;
+    _completePendingLoad(false);
     unawaited(_eventsController.close());
+  }
+
+  Future<bool> _dispatchLoadDocument(EditorLoadPayload payload) async {
+    final controller = _controller;
+    if (controller == null) {
+      return false;
+    }
+    try {
+      final result = await controller.callAsyncJavaScript(
+        functionBody:
+            'const api = window.${EditorBridgeConstants.jsBridgeGlobal}; '
+            'if (!api) return false; '
+            'return await api.loadDocument(payload);',
+        arguments: {'payload': payload.toJson()},
+      );
+      if (result == null || result.error != null) {
+        _logger.error('前端 loadDocument 执行异常: ${result?.error}');
+        return false;
+      }
+      return result.value == true;
+    } catch (error, stackTrace) {
+      _logger.error(
+        '调用前端 loadDocument 失败',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
   }
 
   Future<void> _invokeJs(String method, Map<String, Object?> payload) async {
@@ -148,11 +197,7 @@ final class EditorBridge {
         _eventsController.add(event);
       }
     } catch (error, stackTrace) {
-      _logger.warning(
-        '忽略格式异常的编辑器桥接消息',
-        error: error,
-        stackTrace: stackTrace,
-      );
+      _logger.warning('忽略格式异常的编辑器桥接消息', error: error, stackTrace: stackTrace);
     }
     return null;
   }
@@ -163,9 +208,23 @@ final class EditorBridge {
       await _invokeJs('applyTheme', _pendingTheme!.toJson());
     }
     final pendingLoad = _pendingLoad;
+    final pendingCompleter = _pendingLoadCompleter;
+    _pendingLoad = null;
+    _pendingLoadCompleter = null;
     if (pendingLoad != null) {
-      _pendingLoad = null;
-      await _invokeJs('loadDocument', pendingLoad.toJson());
+      final ok = await _dispatchLoadDocument(pendingLoad);
+      if (pendingCompleter != null && !pendingCompleter.isCompleted) {
+        pendingCompleter.complete(ok);
+      }
+    }
+  }
+
+  void _completePendingLoad(bool result) {
+    final completer = _pendingLoadCompleter;
+    _pendingLoad = null;
+    _pendingLoadCompleter = null;
+    if (completer != null && !completer.isCompleted) {
+      completer.complete(result);
     }
   }
 }

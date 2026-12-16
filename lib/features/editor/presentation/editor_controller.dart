@@ -16,13 +16,18 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'editor_controller.g.dart';
 
-/// 管理当前打开 Markdown 文档的读写, 防抖自动保存与切后台刷盘状态
+/// 管理当前打开 Markdown 文档的读写, 串行自动保存, 外部冲突保护与切后台刷盘
 @Riverpod(keepAlive: true)
 class EditorController extends _$EditorController {
+  static const int _maxSaveDrainPasses = 5;
+
   StreamSubscription<EditorBridgeEvent>? _eventSub;
   VoidCallback? _unregisterBackgroundFlush;
   Timer? _autoSaveTimer;
   Future<bool>? _inFlightSave;
+  bool _isOpening = false;
+  int _savedRevision = 0;
+  DateTime? _diskModifiedAt;
 
   @override
   EditorDocumentState build() {
@@ -46,35 +51,39 @@ class EditorController extends _$EditorController {
     return const EditorDocumentState();
   }
 
-  /// 读取磁盘文档并注入单实例 WebView, 开启自动保存时先静默刷盘当前脏文档
-  Future<bool> openFile(String filePath) async {
+  /// 读取磁盘文档并确认前端渲染成功后再提交文档身份, 失败时保留原状态
+  Future<bool> openFile(String filePath, {bool forceReload = false}) async {
+    if (_isOpening) {
+      return false;
+    }
+
     final normalizedPath = p.canonicalize(filePath);
-    if (state.filePath == normalizedPath && !state.isLoading) {
+    if (!forceReload && state.filePath == normalizedPath && !state.isLoading) {
       await ref.read(editorBridgeProvider).focus();
       return true;
     }
 
-    if (state.hasDocument &&
-        state.isDirty &&
-        ref.read(settingsControllerProvider).autoSaveEnabled) {
+    if (!forceReload &&
+        state.hasDocument &&
+        !state.hasExternalConflict &&
+        ref.read(settingsControllerProvider).autoSaveEnabled &&
+        await hasUnsavedChanges()) {
       final flushed = await saveNow();
       if (!flushed) {
         return false;
       }
     }
 
+    _isOpening = true;
     _autoSaveTimer?.cancel();
+    final previousState = state;
     state = state.copyWith(isLoading: true, errorMessage: null);
 
     try {
-      final markdown = await ref
-          .read(fileSystemAdapterProvider)
-          .readText(normalizedPath);
-      if (!ref.mounted) {
-        return false;
-      }
-      state = EditorDocumentState(filePath: normalizedPath);
-      await ref
+      final fs = ref.read(fileSystemAdapterProvider);
+      final markdown = await fs.readText(normalizedPath);
+      final diskMtime = await fs.lastModified(normalizedPath);
+      final loaded = await ref
           .read(editorBridgeProvider)
           .loadDocument(
             EditorLoadPayload(
@@ -83,6 +92,21 @@ class EditorController extends _$EditorController {
               assetServerBaseUrl: ref.read(localAssetServerProvider).baseUrl,
             ),
           );
+      if (!ref.mounted) {
+        return false;
+      }
+      if (!loaded) {
+        state = previousState.copyWith(
+          isLoading: false,
+          errorMessage: '编辑器渲染文档失败',
+        );
+        AppNotifier.showError('文档加载失败, 已保留原状态');
+        return false;
+      }
+
+      _savedRevision = 0;
+      _diskModifiedAt = diskMtime;
+      state = EditorDocumentState(filePath: normalizedPath);
       return true;
     } catch (error, stackTrace) {
       ref
@@ -93,45 +117,116 @@ class EditorController extends _$EditorController {
             stackTrace: stackTrace,
           );
       if (ref.mounted) {
-        state = state.copyWith(
+        state = previousState.copyWith(
           isLoading: false,
           errorMessage: AppExceptionMapper.toUserMessage(error),
         );
       }
       AppNotifier.showException(error);
       return false;
+    } finally {
+      _isOpening = false;
     }
   }
 
-  /// 立即将当前编辑区正文落盘, 并发触发时复用进行中的保存任务
-  Future<bool> saveNow({bool showFeedback = false}) {
-    final activeSave = _inFlightSave;
-    if (activeSave != null) {
-      return activeSave;
+  /// 放弃本地未落盘改动并重新加载当前磁盘版本
+  Future<bool> reloadFromDisk() {
+    final currentPath = state.filePath;
+    if (currentPath == null) {
+      return Future.value(false);
     }
+    return openFile(currentPath, forceReload: true);
+  }
+
+  /// 结合前端实时版本号判断是否存在未落盘修改, 避免异步事件未到达时误判
+  Future<bool> hasUnsavedChanges() async {
     if (!state.hasDocument) {
-      return Future.value(true);
+      return false;
     }
-    if (!state.isDirty) {
-      if (showFeedback) {
-        AppNotifier.showInfo('文档已是最新');
-      }
-      return Future.value(true);
+    if (state.isDirty) {
+      return true;
     }
-
-    final future = _performSave(showFeedback: showFeedback);
-    _inFlightSave = future;
-    future.whenComplete(() {
-      if (identical(_inFlightSave, future)) {
-        _inFlightSave = null;
-      }
-    });
-    return future;
+    final bridge = ref.read(editorBridgeProvider);
+    if (!bridge.isReady) {
+      return false;
+    }
+    final snapshot = await bridge.getMarkdown();
+    if (!ref.mounted || snapshot == null || snapshot.docId != state.filePath) {
+      return false;
+    }
+    if (snapshot.revision > _savedRevision) {
+      state = state.copyWith(isDirty: true, revision: snapshot.revision);
+      return true;
+    }
+    return false;
   }
 
-  /// 关闭当前文档并回到空态, 同时清空常驻 WebView 内容防止残余脏事件
+  /// 串行将最新正文落盘: 写盘期间若有新版本修改则追加补写, 确保返回 true 时最新内容已落盘
+  Future<bool> saveNow({
+    bool showFeedback = false,
+    bool forceOverwrite = false,
+  }) async {
+    if (_isOpening) {
+      return false;
+    }
+    final targetPath = state.filePath;
+    if (targetPath == null) {
+      return true;
+    }
+
+    for (var pass = 0; pass < _maxSaveDrainPasses; pass++) {
+      final activeSave = _inFlightSave;
+      if (activeSave != null) {
+        final prevOk = await activeSave;
+        if (!prevOk || !ref.mounted || state.filePath != targetPath) {
+          return false;
+        }
+        if (!forceOverwrite && !await hasUnsavedChanges()) {
+          return true;
+        }
+      }
+
+      final dirty = forceOverwrite || await hasUnsavedChanges();
+      if (!dirty) {
+        if (showFeedback && pass == 0) {
+          AppNotifier.showInfo('文档已是最新');
+        }
+        return true;
+      }
+
+      late final Future<bool> currentSave;
+      currentSave =
+          _performSave(
+            targetPath: targetPath,
+            showFeedback: showFeedback,
+            forceOverwrite: forceOverwrite,
+          ).whenComplete(() {
+            if (identical(_inFlightSave, currentSave)) {
+              _inFlightSave = null;
+            }
+          });
+      _inFlightSave = currentSave;
+
+      final ok = await currentSave;
+      if (!ok || !ref.mounted || state.filePath != targetPath) {
+        return false;
+      }
+      if (!state.isDirty) {
+        return true;
+      }
+    }
+
+    return !state.isDirty;
+  }
+
+  /// 关闭当前文档并回到空态, 同时销毁前端旧编辑器实例彻底隔离状态
   Future<void> closeDocument() async {
+    if (_isOpening) {
+      return;
+    }
     _autoSaveTimer?.cancel();
+    _savedRevision = 0;
+    _diskModifiedAt = null;
     state = const EditorDocumentState();
     await ref
         .read(editorBridgeProvider)
@@ -145,22 +240,23 @@ class EditorController extends _$EditorController {
   }
 
   Future<void> _flushBeforeBackground() async {
-    if (!ref.mounted || !state.hasDocument || !state.isDirty) {
+    if (!ref.mounted || !state.hasDocument || state.hasExternalConflict) {
       return;
     }
     if (!ref.read(settingsControllerProvider).autoSaveEnabled) {
       return;
     }
-    await saveNow();
+    if (await hasUnsavedChanges()) {
+      await saveNow();
+    }
   }
 
-  Future<bool> _performSave({required bool showFeedback}) async {
+  Future<bool> _performSave({
+    required String targetPath,
+    required bool showFeedback,
+    required bool forceOverwrite,
+  }) async {
     _autoSaveTimer?.cancel();
-    final targetPath = state.filePath;
-    if (targetPath == null) {
-      return true;
-    }
-
     state = state.copyWith(isSaving: true, errorMessage: null);
 
     try {
@@ -177,17 +273,32 @@ class EditorController extends _$EditorController {
         return false;
       }
 
-      await ref
-          .read(fileSystemAdapterProvider)
-          .writeText(targetPath, snapshot.markdown);
+      final fs = ref.read(fileSystemAdapterProvider);
+      if (!forceOverwrite && _diskModifiedAt != null) {
+        final currentMtime = await fs.lastModified(targetPath);
+        if (!ref.mounted || state.filePath != targetPath) {
+          return false;
+        }
+        if (currentMtime != null && currentMtime != _diskModifiedAt) {
+          _autoSaveTimer?.cancel();
+          state = state.copyWith(isSaving: false, hasExternalConflict: true);
+          return false;
+        }
+      }
+
+      await fs.writeText(targetPath, snapshot.markdown);
+      final latestMtime = await fs.lastModified(targetPath);
       if (!ref.mounted || state.filePath != targetPath) {
         return true;
       }
 
-      final stillDirty = state.revision > snapshot.revision;
+      _diskModifiedAt = latestMtime ?? _diskModifiedAt;
+      _savedRevision = snapshot.revision;
+      final stillDirty = state.revision > _savedRevision;
       state = state.copyWith(
         isSaving: false,
         isDirty: stillDirty,
+        hasExternalConflict: false,
         lastSavedAt: DateTime.now(),
         errorMessage: null,
       );
@@ -195,7 +306,7 @@ class EditorController extends _$EditorController {
       if (stillDirty && ref.read(settingsControllerProvider).autoSaveEnabled) {
         _scheduleAutoSave();
       }
-      if (showFeedback) {
+      if (showFeedback && !stillDirty) {
         AppNotifier.showSuccess('已保存 ${state.fileName}');
       }
       return true;
@@ -222,7 +333,7 @@ class EditorController extends _$EditorController {
       case EditorReadyEvent():
         break;
       case EditorDocChangedEvent(:final docId, :final revision):
-        if (docId != state.filePath) {
+        if (_isOpening || docId != state.filePath) {
           return;
         }
         state = state.copyWith(
@@ -230,11 +341,16 @@ class EditorController extends _$EditorController {
           revision: revision,
           errorMessage: null,
         );
-        if (ref.read(settingsControllerProvider).autoSaveEnabled) {
+        if (ref.read(settingsControllerProvider).autoSaveEnabled &&
+            !state.hasExternalConflict) {
           _scheduleAutoSave();
         }
       case EditorShortcutEvent(:final action):
         if (action == EditorShortcutAction.save) {
+          if (state.hasExternalConflict) {
+            AppNotifier.showWarning('文件已被外部修改, 请在顶部冲突栏选择重新加载或覆盖保存');
+            return;
+          }
           unawaited(saveNow(showFeedback: true));
         }
       case EditorOpenExternalLinkEvent(:final url):
