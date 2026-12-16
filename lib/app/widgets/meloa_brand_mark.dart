@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 
-/// VS Code / Zed 风格的几何折带 "M" 矢量品牌标识, 自动适配当前主题配色
+/// Zed / Linear 风格的极简纯色双阶折带 "M" 矢量品牌标识, 随明暗模式自适应高对比前景色
 class MeloaBrandMark extends StatelessWidget {
   const MeloaBrandMark({super.key, this.size = 20});
 
@@ -15,8 +15,8 @@ class MeloaBrandMark extends StatelessWidget {
       height: size,
       child: CustomPaint(
         painter: _MeloaBrandPainter(
-          accent: tokens.accent,
-          secondary: tokens.secondaryAccent,
+          primary: tokens.textPrimary,
+          secondary: tokens.textPrimary.withValues(alpha: 0.42),
         ),
       ),
     );
@@ -24,9 +24,9 @@ class MeloaBrandMark extends StatelessWidget {
 }
 
 class _MeloaBrandPainter extends CustomPainter {
-  const _MeloaBrandPainter({required this.accent, required this.secondary});
+  const _MeloaBrandPainter({required this.primary, required this.secondary});
 
-  final Color accent;
+  final Color primary;
   final Color secondary;
 
   @override
@@ -34,7 +34,7 @@ class _MeloaBrandPainter extends CustomPainter {
     final sx = size.width / 24;
     final sy = size.height / 24;
 
-    // 左立柱与右下折带 (底层)
+    // 左立柱与右下折带 (银灰次阶层)
     final backPath = Path()
       ..moveTo(3.5 * sx, 19.5 * sy)
       ..lineTo(3.5 * sx, 4.5 * sy)
@@ -45,15 +45,9 @@ class _MeloaBrandPainter extends CustomPainter {
       ..lineTo(7.2 * sx, 19.5 * sy)
       ..close();
 
-    final backPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [secondary, accent.withValues(alpha: 0.82)],
-      ).createShader(Offset.zero & size);
-    canvas.drawPath(backPath, backPaint);
+    canvas.drawPath(backPath, Paint()..color = secondary);
 
-    // 右立柱与交叠折面 (前景高对比层)
+    // 右立柱与交叠折面 (高对比前景层)
     final frontPath = Path()
       ..moveTo(20.5 * sx, 19.5 * sy)
       ..lineTo(16.8 * sx, 19.5 * sy)
@@ -64,17 +58,11 @@ class _MeloaBrandPainter extends CustomPainter {
       ..lineTo(20.5 * sx, 4.5 * sy)
       ..close();
 
-    final frontPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [accent, secondary],
-      ).createShader(Offset.zero & size);
-    canvas.drawPath(frontPath, frontPaint);
+    canvas.drawPath(frontPath, Paint()..color = primary);
   }
 
   @override
   bool shouldRepaint(_MeloaBrandPainter oldDelegate) {
-    return oldDelegate.accent != accent || oldDelegate.secondary != secondary;
+    return oldDelegate.primary != primary || oldDelegate.secondary != secondary;
   }
 }
