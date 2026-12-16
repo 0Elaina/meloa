@@ -28,14 +28,20 @@ class SettingsGroupCard extends StatelessWidget {
         ],
         Container(
           decoration: BoxDecoration(
-            color: tokens.surfaceElevated,
+            color: tokens.surfaceElevated.withValues(alpha: 0.84),
             borderRadius: MeloaRadius.card,
             border: Border.all(color: tokens.borderSubtle),
           ),
           child: Column(
             children: [
               for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) Divider(height: 1, color: tokens.borderSubtle),
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    indent: 16,
+                    endIndent: 16,
+                    color: tokens.borderSubtle,
+                  ),
                 children[i],
               ],
             ],
