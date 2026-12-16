@@ -51,6 +51,9 @@ export function registerEditorBridge(api: MeloaEditorGlobalApi): void {
 
 export function bindEditorDomGuards(): void {
   window.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented) {
+      return;
+    }
     const action = resolveShortcutAction(event);
     if (!action) {
       return;

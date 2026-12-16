@@ -107,8 +107,10 @@
   overflow: visible;
 }
 
-.milkdown .milkdown-code-block .cm-editor {
+.milkdown .milkdown-code-block .cm-editor,
+.milkdown .milkdown-code-block .cm-gutters {
   background: transparent;
+  border: none;
 }
 
 .milkdown .ProseMirror table {
