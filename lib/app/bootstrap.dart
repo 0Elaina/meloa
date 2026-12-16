@@ -37,6 +37,7 @@ Future<void> bootstrap() async {
   final assetServer = await LocalAssetServer.start(
     logger: logger,
     imageAssetsDir: initialSettings.imageAssetsDir,
+    allowedLocalRootDir: Platform.isAndroid ? paths.dataDir.path : null,
   );
 
   WebViewEnvironment? webViewEnv;

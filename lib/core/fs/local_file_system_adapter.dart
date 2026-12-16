@@ -55,9 +55,10 @@ final class LocalFileSystemAdapter implements FileSystemAdapter {
 
   @override
   Future<void> writeText(String filePath, String content) async {
-    final file = File(filePath);
-    await file.parent.create(recursive: true);
-    await file.writeAsString(content, flush: true);
+    await _writeAtomic(
+      filePath,
+      (tempFile) => tempFile.writeAsString(content, flush: true),
+    );
   }
 
   @override
@@ -67,9 +68,31 @@ final class LocalFileSystemAdapter implements FileSystemAdapter {
 
   @override
   Future<void> writeBytes(String filePath, Uint8List bytes) async {
-    final file = File(filePath);
-    await file.parent.create(recursive: true);
-    await file.writeAsBytes(bytes, flush: true);
+    await _writeAtomic(
+      filePath,
+      (tempFile) => tempFile.writeAsBytes(bytes, flush: true),
+    );
+  }
+
+  /// 同目录临时文件刷盘后原子替换目标文件, 防止写入中途异常截断原正文
+  Future<void> _writeAtomic(
+    String filePath,
+    Future<File> Function(File tempFile) writer,
+  ) async {
+    final target = File(filePath);
+    await target.parent.create(recursive: true);
+    final tempFile = File(
+      '$filePath.${DateTime.now().microsecondsSinceEpoch}.tmp',
+    );
+    try {
+      await writer(tempFile);
+      await tempFile.rename(filePath);
+    } catch (_) {
+      if (await tempFile.exists()) {
+        await tempFile.delete();
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -171,10 +194,8 @@ final class LocalFileSystemAdapter implements FileSystemAdapter {
           return FsFilterRules.shouldIncludeFile(event.path);
         })
         .map(
-          (event) => FsChangeEvent(
-            path: event.path,
-            kind: _mapChangeType(event.type),
-          ),
+          (event) =>
+              FsChangeEvent(path: event.path, kind: _mapChangeType(event.type)),
         );
   }
 

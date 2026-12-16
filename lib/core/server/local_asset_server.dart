@@ -36,7 +36,8 @@ final class LocalAssetServer {
   int get port => _server.port;
 
   /// 本地回环基础路径 (`http://127.0.0.1:<port>/<token>`)
-  String get baseUrl => 'http://${InternetAddress.loopbackIPv4.address}:$port/$_token';
+  String get baseUrl =>
+      'http://${InternetAddress.loopbackIPv4.address}:$port/$_token';
 
   /// WebView 编辑器入口地址 (Debug 指定 EDITOR_DEV_URL 时直连 Vite HMR)
   Uri get editorEntryUri {
@@ -81,6 +82,7 @@ final class LocalAssetServer {
   static Future<LocalAssetServer> start({
     required AppLogger logger,
     String imageAssetsDir = AssetServerKeys.defaultAssetsDir,
+    String? allowedLocalRootDir,
   }) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final token = ServerTokenUtils.generateHex(
@@ -91,7 +93,10 @@ final class LocalAssetServer {
       token: token,
       logger: logger,
       editorHandler: const BundledEditorAssetHandler(),
-      imageHandler: LocalImageAssetHandler(imageAssetsDir: imageAssetsDir),
+      imageHandler: LocalImageAssetHandler(
+        imageAssetsDir: imageAssetsDir,
+        allowedRootDir: allowedLocalRootDir,
+      ),
     );
     instance._subscription = server.listen(
       instance._handleRequest,
@@ -106,10 +111,11 @@ final class LocalAssetServer {
     return instance;
   }
 
-  /// 关闭本地回环监听
+  /// 关闭本地回环监听 (先 force 关闭底层连接, 避免 cancel 触发优雅关闭阻塞等待 WebView2 keep-alive 超时)
   Future<void> close() async {
-    await _subscription?.cancel();
     await _server.close(force: true);
+    await _subscription?.cancel();
+    _subscription = null;
   }
 
   Future<void> _handleRequest(HttpRequest request) async {
@@ -130,7 +136,10 @@ final class LocalAssetServer {
 
       final route = segments[1];
       if (request.method == 'GET' && route == AssetServerRoutes.editor) {
-        await _editorHandler.serve(request.response, segments.skip(2).join('/'));
+        await _editorHandler.serve(
+          request.response,
+          segments.skip(2).join('/'),
+        );
         return;
       }
 

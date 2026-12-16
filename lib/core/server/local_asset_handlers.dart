@@ -61,10 +61,18 @@ final class BundledEditorAssetHandler {
 
 /// 处理当前文档关联的本地图片读取与粘贴上传请求
 final class LocalImageAssetHandler {
-  LocalImageAssetHandler({required String imageAssetsDir})
-    : _imageAssetsDir = _normalizeDirName(imageAssetsDir);
+  LocalImageAssetHandler({
+    required String imageAssetsDir,
+    String? allowedRootDir,
+  }) : _imageAssetsDir = _normalizeDirName(imageAssetsDir),
+       _allowedRootDir = allowedRootDir == null
+           ? null
+           : p.canonicalize(allowedRootDir);
+
+  static final RegExp _windowsLocalDrivePattern = RegExp(r'^[A-Za-z]:\\');
 
   String _imageAssetsDir;
+  final String? _allowedRootDir;
   LocalAssetReader? _customReader;
   LocalAssetWriter? _customWriter;
 
@@ -77,7 +85,7 @@ final class LocalImageAssetHandler {
     _customWriter = writer;
   }
 
-  /// 读取当前文档相对路径本地图片 (带规范化路径穿越校验)
+  /// 读取本地图片 (支持相对路径与桌面端绝对路径, 强制图片后缀白名单校验)
   Future<void> serve(HttpRequest request) async {
     final docPath = request.uri.queryParameters[AssetServerKeys.doc] ?? '';
     final src = request.uri.queryParameters[AssetServerKeys.src] ?? '';
@@ -94,10 +102,12 @@ final class LocalImageAssetHandler {
       }
     }
 
-    final decodedSrc = Uri.decodeComponent(src);
-    final baseDir = p.canonicalize(p.dirname(docPath));
-    final resolvedPath = p.canonicalize(p.join(baseDir, decodedSrc));
-    if (!p.isWithin(baseDir, resolvedPath)) {
+    final resolvedPath = _resolveLocalImagePath(
+      docPath: docPath,
+      rawSrc: src,
+      allowedRootDir: _allowedRootDir,
+    );
+    if (resolvedPath == null || !_isAllowedImagePath(resolvedPath)) {
       await _sendStatus(request.response, HttpStatus.forbidden);
       return;
     }
@@ -183,6 +193,79 @@ final class LocalImageAssetHandler {
     final targetFile = File(p.join(targetDir.path, fileName));
     await targetFile.writeAsBytes(bytes, flush: true);
     return p.posix.join(_imageAssetsDir, fileName);
+  }
+
+  static String? _resolveLocalImagePath({
+    required String docPath,
+    required String rawSrc,
+    String? allowedRootDir,
+  }) {
+    final trimmed = rawSrc.trim();
+    if (trimmed.isEmpty) {
+      return null;
+    }
+
+    String resolved;
+    final parsedUri = Uri.tryParse(trimmed);
+    if (parsedUri != null && parsedUri.scheme.toLowerCase() == 'file') {
+      // 拒绝带远程主机名的 file://host/... UNC 形式 URI
+      if (parsedUri.host.isNotEmpty) {
+        return null;
+      }
+      try {
+        final cleanUri = parsedUri.hasQuery || parsedUri.hasFragment
+            ? Uri(scheme: 'file', pathSegments: parsedUri.pathSegments)
+            : parsedUri;
+        resolved = p.canonicalize(
+          cleanUri.toFilePath(windows: Platform.isWindows),
+        );
+      } on UnsupportedError {
+        return null;
+      } on ArgumentError {
+        return null;
+      }
+    } else if (parsedUri != null && parsedUri.scheme.length > 1) {
+      return null;
+    } else {
+      final decodedSrc = _tryDecodeComponent(trimmed);
+      final baseDir = p.canonicalize(p.dirname(docPath));
+      resolved = p.canonicalize(p.join(baseDir, decodedSrc));
+    }
+
+    if (!_isSafeLocalDiskPath(resolved, allowedRootDir: allowedRootDir)) {
+      return null;
+    }
+    return resolved;
+  }
+
+  static bool _isSafeLocalDiskPath(
+    String resolvedPath, {
+    String? allowedRootDir,
+  }) {
+    if (Platform.isWindows) {
+      // 拒绝 Windows UNC 网络共享 (\\server\share) 与设备命名空间 (\\?\ / \\.\)
+      if (resolvedPath.startsWith(r'\\') ||
+          !_windowsLocalDrivePattern.hasMatch(resolvedPath)) {
+        return false;
+      }
+    }
+    if (allowedRootDir != null && !p.isWithin(allowedRootDir, resolvedPath)) {
+      return false;
+    }
+    return true;
+  }
+
+  static String _tryDecodeComponent(String raw) {
+    try {
+      return Uri.decodeComponent(raw);
+    } on ArgumentError {
+      return raw;
+    }
+  }
+
+  static bool _isAllowedImagePath(String filePath) {
+    final ext = p.extension(filePath).toLowerCase().replaceFirst('.', '');
+    return AssetServerLimits.allowedImageExtensions.contains(ext);
   }
 
   static String _normalizeDirName(String dirName) {

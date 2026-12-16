@@ -1,1 +1,40 @@
 @import "tailwindcss";
+
+html,
+body,
+#app {
+  min-height: 100%;
+  margin: 0;
+  background-color: var(--meloa-bg-canvas, #ffffff);
+  color: var(--meloa-text-primary, #1c1c1c);
+}
+
+.milkdown {
+  --crepe-color-background: var(--meloa-bg-canvas, #ffffff);
+  --crepe-color-on-background: var(--meloa-text-primary, #1c1c1c);
+  --crepe-color-surface: var(--meloa-bg-sidebar, #f7f7f7);
+  --crepe-color-surface-low: var(--meloa-bg-elevated, #ededed);
+  --crepe-color-on-surface: var(--meloa-text-primary, #1c1c1c);
+  --crepe-color-on-surface-variant: var(--meloa-text-secondary, #4d4d4d);
+  --crepe-color-outline: var(--meloa-border-strong, #a8a8a8);
+  --crepe-color-primary: var(--meloa-accent, #5b5bd6);
+  --crepe-color-secondary: var(--meloa-accent-soft, #eceefe);
+  --crepe-color-on-secondary: var(--meloa-text-primary, #1c1c1c);
+  --crepe-color-hover: var(--meloa-bg-hover, #e8e8e8);
+  --crepe-color-selected: var(--meloa-bg-selected, #dce0ff);
+  --crepe-color-inline-code: var(--meloa-code-text, #ba1a1a);
+  --crepe-color-inline-area: var(--meloa-code-bg, #f3f3f3);
+  --crepe-color-error: var(--meloa-danger, #d93025);
+  --crepe-base-font-size: var(--meloa-font-size, 16px);
+}
+
+.milkdown .ProseMirror {
+  max-width: var(--meloa-editor-max-width, 820px);
+  margin: 0 auto;
+  padding: 36px 28px 96px;
+  min-height: 100vh;
+}
+
+.meloa-doc-host[data-hidden='true'] {
+  display: none;
+}
