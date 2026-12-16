@@ -124,6 +124,7 @@ final class EditorFileActions {
       initialDirectory: _resolveInitialDirectory(ref),
       type: FileType.custom,
       allowedExtensions: _markdownPickerExtensions,
+      windowsOptions: const WindowsOptions(lockParentWindow: true),
     );
     final selectedPath = picked?.path;
     if (selectedPath == null || selectedPath.isEmpty || !context.mounted) {
@@ -204,6 +205,7 @@ final class EditorFileActions {
         dialogTitle: '新建 Markdown 文档',
         initialDirectory: _resolveInitialDirectory(ref),
         windowsOptions: const WindowsOptions(
+          lockParentWindow: true,
           saveExtensions: _markdownPickerExtensions,
         ),
       );
