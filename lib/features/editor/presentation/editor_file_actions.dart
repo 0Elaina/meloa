@@ -50,7 +50,7 @@ final class EditorFileActions {
     await controller.saveNow(showFeedback: true);
   }
 
-  /// 普通菜单触发的重新加载: 保存中禁止触发, 存在未保存更改时先弹窗确认再重载
+  /// 普通菜单触发的重新加载: 保存中禁止触发, 确认弹窗期间暂停自动保存防止后台写盘
   static Future<void> reloadCurrentDocument(
     BuildContext context,
     WidgetRef ref,
@@ -63,19 +63,24 @@ final class EditorFileActions {
     }
 
     final controller = ref.read(editorControllerProvider.notifier);
-    if (await controller.hasUnsavedChanges()) {
-      if (!context.mounted) {
-        return;
+    controller.pauseAutoSave();
+    try {
+      if (await controller.hasUnsavedChanges()) {
+        if (!context.mounted) {
+          return;
+        }
+        final confirmed = await showReloadConfirmDialog(
+          context,
+          fileName: editorState.fileName,
+        );
+        if (!confirmed) {
+          return;
+        }
       }
-      final confirmed = await showReloadConfirmDialog(
-        context,
-        fileName: editorState.fileName,
-      );
-      if (!confirmed) {
-        return;
-      }
+      await controller.reloadFromDisk();
+    } finally {
+      controller.resumeAutoSave();
     }
-    await controller.reloadFromDisk();
   }
 
   /// 校验能否安全离开当前文档: 结合前端实时版本判断脏态并处理外部冲突
