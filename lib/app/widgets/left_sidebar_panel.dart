@@ -9,18 +9,20 @@ import 'package:meloa/features/editor/presentation/editor_controller.dart';
 import 'package:meloa/features/workspace/data/recent_files_repository.dart';
 import 'package:path/path.dart' as p;
 
-/// 左侧栏内容面板: 最近文档列表与新建/打开快捷操作 (后续工作区分支直接扩展文件树)
+/// 左侧栏内容面板: 最近文档列表, 新建/打开快捷操作与底部固定设置入口
 class LeftSidebarPanel extends ConsumerWidget {
   const LeftSidebarPanel({
     super.key,
     required this.onCreateFile,
     required this.onOpenFile,
     required this.onOpenRecentFile,
+    required this.onOpenSettings,
   });
 
   final VoidCallback? onCreateFile;
   final VoidCallback? onOpenFile;
   final ValueChanged<String>? onOpenRecentFile;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -98,7 +100,76 @@ class LeftSidebarPanel extends ConsumerWidget {
                     },
                   ),
           ),
+          Divider(height: 1, color: tokens.borderSubtle),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: _SidebarSettingsButton(onTap: onOpenSettings),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _SidebarSettingsButton extends StatefulWidget {
+  const _SidebarSettingsButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<_SidebarSettingsButton> createState() => _SidebarSettingsButtonState();
+}
+
+class _SidebarSettingsButtonState extends State<_SidebarSettingsButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.meloaTokens;
+    return Tooltip(
+      message: '设置 (Ctrl+,)',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: MeloaMotion.fast,
+            curve: MeloaMotion.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            decoration: BoxDecoration(
+              color: _hovered ? tokens.surfaceHover : Colors.transparent,
+              borderRadius: MeloaRadius.control,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  LucideIcons.settings,
+                  size: 14.5,
+                  color: _hovered ? tokens.textPrimary : tokens.textSecondary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '设置',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: _hovered
+                          ? tokens.textPrimary
+                          : tokens.textSecondary,
+                    ),
+                  ),
+                ),
+                Text(
+                  'Ctrl+,',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: tokens.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

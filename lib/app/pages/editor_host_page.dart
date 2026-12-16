@@ -327,6 +327,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
                         onCreateFile: busy ? null : _createFile,
                         onOpenFile: busy ? null : _openFile,
                         onOpenRecentFile: busy ? null : _openRecentFile,
+                        onOpenSettings: _openSettings,
                       ),
                     ),
                     Expanded(

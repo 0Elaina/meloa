@@ -29,15 +29,19 @@ class EditorStatusBar extends ConsumerWidget {
     final editorState = ref.watch(editorControllerProvider);
     final settings = ref.watch(settingsControllerProvider);
 
-    final (Color dotColor, String statusText) = !editorState.hasDocument
-        ? (tokens.textMuted, '就绪')
+    final (
+      IconData? statusIcon,
+      Color statusColor,
+      String statusText,
+    ) = !editorState.hasDocument
+        ? (null, tokens.textMuted, '就绪')
         : editorState.hasExternalConflict
-        ? (tokens.warning, '磁盘文件存在外部修改')
+        ? (LucideIcons.triangleAlert, tokens.warning, '磁盘文件存在外部修改')
         : editorState.isSaving
-        ? (tokens.accent, '正在保存...')
+        ? (null, tokens.accent, '正在保存...')
         : editorState.isDirty
-        ? (tokens.accent, '未保存')
-        : (tokens.success, '已保存');
+        ? (null, tokens.accent, '未保存')
+        : (null, tokens.textMuted, '已保存');
 
     return SizedBox(
       height: height,
@@ -45,21 +49,15 @@ class EditorStatusBar extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: [
-            AnimatedContainer(
-              duration: MeloaMotion.fast,
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: dotColor,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 7),
+            if (statusIcon != null) ...[
+              Icon(statusIcon, size: 12, color: statusColor),
+              const SizedBox(width: 5),
+            ],
             Text(
               statusText,
               style: Theme.of(
                 context,
-              ).textTheme.labelSmall?.copyWith(color: tokens.textSecondary),
+              ).textTheme.labelSmall?.copyWith(color: statusColor),
             ),
             if (editorState.hasDocument) ...[
               Padding(
@@ -124,6 +122,16 @@ class EditorStatusBar extends ConsumerWidget {
               onTap: onShowShortcuts,
               child: Icon(
                 LucideIcons.keyboard,
+                size: 12,
+                color: tokens.textSecondary,
+              ),
+            ),
+            const SizedBox(width: 2),
+            _StatusBarButton(
+              tooltip: '设置 (Ctrl+,)',
+              onTap: () => onOpenSettings(SettingsCategory.appearance),
+              child: Icon(
+                LucideIcons.settings,
                 size: 12,
                 color: tokens.textSecondary,
               ),
