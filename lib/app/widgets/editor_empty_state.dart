@@ -8,7 +8,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meloa/app/theme/meloa_motion.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 import 'package:meloa/app/widgets/meloa_brand_mark.dart';
-import 'package:meloa/core/db/app_database.dart';
 import 'package:meloa/features/workspace/data/recent_files_repository.dart';
 import 'package:path/path.dart' as p;
 
@@ -32,7 +31,7 @@ class EditorEmptyState extends ConsumerWidget {
     final tokens = context.meloaTokens;
     final textTheme = Theme.of(context).textTheme;
     final recentAsync = ref.watch(recentFilesProvider);
-    final recentList = recentAsync.asData?.value ?? const <RecentFile>[];
+    final recentList = recentAsync.asData?.value ?? const <RecentFileEntry>[];
 
     return ColoredBox(
       color: tokens.canvasBackground,
@@ -146,7 +145,7 @@ class EditorEmptyState extends ConsumerWidget {
   Widget _buildRecentList(
     BuildContext context,
     WidgetRef ref,
-    List<RecentFile> items,
+    List<RecentFileEntry> items,
   ) {
     final tokens = context.meloaTokens;
     if (items.isEmpty) {
@@ -297,7 +296,7 @@ class _RecentFileRow extends StatefulWidget {
     required this.onRemove,
   });
 
-  final RecentFile item;
+  final RecentFileEntry item;
   final VoidCallback? onOpen;
   final VoidCallback onRemove;
 

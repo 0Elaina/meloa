@@ -1,8 +1,11 @@
 import 'package:drift/drift.dart';
 import 'package:meloa/core/db/app_database.dart';
 import 'package:meloa/core/logging/app_logger.dart';
+import 'package:meloa/features/workspace/domain/recent_file_entry.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+export 'package:meloa/features/workspace/domain/recent_file_entry.dart';
 
 part 'recent_files_repository.g.dart';
 
@@ -17,14 +20,26 @@ final class RecentFilesRepository {
   final AppLogger _logger;
 
   /// 按最近访问时间倒序监听最近文档列表
-  Stream<List<RecentFile>> watchRecentFiles({int limit = defaultDisplayLimit}) {
+  Stream<List<RecentFileEntry>> watchRecentFiles({
+    int limit = defaultDisplayLimit,
+  }) {
     final query = _db.select(_db.recentFiles)
       ..orderBy([
         (t) => OrderingTerm.desc(t.lastOpenedAt),
         (t) => OrderingTerm.desc(t.id),
       ])
       ..limit(limit);
-    return query.watch();
+    return query.watch().map(
+      (rows) => rows
+          .map(
+            (row) => RecentFileEntry(
+              filePath: row.filePath,
+              title: row.title,
+              lastOpenedAt: row.lastOpenedAt,
+            ),
+          )
+          .toList(),
+    );
   }
 
   /// 记录或刷新已打开文档的访问时间, 并自动裁剪超限旧记录
@@ -116,6 +131,6 @@ RecentFilesRepository recentFilesRepository(Ref ref) {
 
 /// 响应式最近打开文档列表流
 @riverpod
-Stream<List<RecentFile>> recentFiles(Ref ref) {
+Stream<List<RecentFileEntry>> recentFiles(Ref ref) {
   return ref.watch(recentFilesRepositoryProvider).watchRecentFiles();
 }

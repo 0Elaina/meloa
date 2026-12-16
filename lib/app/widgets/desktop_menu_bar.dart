@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meloa/app/theme/meloa_motion.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
-import 'package:meloa/core/db/app_database.dart';
 import 'package:meloa/core/storage/app_settings.dart';
 import 'package:meloa/core/storage/settings_store.dart';
 import 'package:meloa/features/editor/domain/editor_constants.dart';
@@ -54,7 +53,8 @@ class DesktopMenuBar extends ConsumerWidget {
     final editorState = ref.watch(editorControllerProvider);
     final settings = ref.watch(settingsControllerProvider);
     final recentFiles =
-        ref.watch(recentFilesProvider).asData?.value ?? const <RecentFile>[];
+        ref.watch(recentFilesProvider).asData?.value ??
+        const <RecentFileEntry>[];
 
     final busy = editorState.isLoading;
     final hasDoc = editorState.hasDocument;
