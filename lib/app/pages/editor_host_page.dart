@@ -5,12 +5,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:meloa/app/theme/meloa_motion.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 import 'package:meloa/app/widgets/desktop_menu_bar.dart';
 import 'package:meloa/app/widgets/desktop_title_bar.dart';
 import 'package:meloa/app/widgets/editor_empty_state.dart';
+import 'package:meloa/app/widgets/editor_status_bar.dart';
+import 'package:meloa/app/widgets/left_sidebar_panel.dart';
 import 'package:meloa/app/widgets/meloa_brand_mark.dart';
+import 'package:meloa/app/widgets/resizable_side_panel.dart';
+import 'package:meloa/app/widgets/right_sidebar_panel.dart';
 import 'package:meloa/app/widgets/shortcuts_dialog.dart';
+import 'package:meloa/app/widgets/sidebar_toggle_button.dart';
 import 'package:meloa/core/feedback/app_notifier.dart';
 import 'package:meloa/core/lifecycle/app_lifecycle_coordinator.dart';
 import 'package:meloa/core/paths/app_paths.dart';
@@ -26,7 +32,7 @@ import 'package:meloa/features/settings/presentation/settings_entry.dart';
 import 'package:meloa/features/settings/presentation/settings_shell.dart';
 import 'package:window_manager/window_manager.dart';
 
-/// 空态起步的单文档编辑器宿主页面, 首次打开文档后懒挂载并常驻复用唯一 WebView
+/// 浮岛分层主窗口宿主: 双可折叠拖拽侧栏、圆角画布浮岛、常驻复用唯一 WebView 与极简状态栏
 class EditorHostPage extends ConsumerStatefulWidget {
   const EditorHostPage({super.key});
 
@@ -98,72 +104,82 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
         _adjustFontSize(-_fontSizeStep);
       case EditorShortcutAction.zoomReset:
         _resetFontSize();
+      case EditorShortcutAction.toggleLeftSidebar:
+        _toggleLeftSidebar();
+      case EditorShortcutAction.toggleRightSidebar:
+        _toggleRightSidebar();
     }
   }
 
-  void _openFile() {
-    unawaited(EditorFileActions.pickAndOpenFile(context, ref));
-  }
+  void _openFile() =>
+      unawaited(EditorFileActions.pickAndOpenFile(context, ref));
 
-  void _openRecentFile(String filePath) {
-    unawaited(EditorFileActions.openRecentFile(context, ref, filePath));
-  }
+  void _openRecentFile(String filePath) =>
+      unawaited(EditorFileActions.openRecentFile(context, ref, filePath));
 
-  void _createFile() {
-    unawaited(EditorFileActions.createAndOpenNewFile(context, ref));
-  }
+  void _createFile() =>
+      unawaited(EditorFileActions.createAndOpenNewFile(context, ref));
 
-  void _saveFile() {
-    unawaited(EditorFileActions.saveCurrentDocument(context, ref));
-  }
+  void _saveFile() =>
+      unawaited(EditorFileActions.saveCurrentDocument(context, ref));
 
-  void _reloadFromMenu() {
-    unawaited(EditorFileActions.reloadCurrentDocument(context, ref));
-  }
+  void _reloadFromMenu() =>
+      unawaited(EditorFileActions.reloadCurrentDocument(context, ref));
 
-  void _reloadFile() {
-    unawaited(ref.read(editorControllerProvider.notifier).reloadFromDisk());
-  }
+  void _reloadFile() =>
+      unawaited(ref.read(editorControllerProvider.notifier).reloadFromDisk());
 
-  void _overwriteFile() {
-    unawaited(
-      ref
-          .read(editorControllerProvider.notifier)
-          .saveNow(showFeedback: true, forceOverwrite: true),
-    );
-  }
+  void _overwriteFile() => unawaited(
+    ref
+        .read(editorControllerProvider.notifier)
+        .saveNow(showFeedback: true, forceOverwrite: true),
+  );
 
-  void _closeFile() {
-    unawaited(EditorFileActions.closeCurrentDocument(context, ref));
-  }
+  void _closeFile() =>
+      unawaited(EditorFileActions.closeCurrentDocument(context, ref));
 
   void _openSettings([
     SettingsCategory category = SettingsCategory.appearance,
-  ]) {
-    unawaited(showMeloaSettings(context, initialCategory: category));
-  }
+  ]) => unawaited(showMeloaSettings(context, initialCategory: category));
 
-  void _execEditCommand(EditorEditCommand command) {
-    unawaited(ref.read(editorBridgeProvider).execCommand(command));
-  }
+  void _execEditCommand(EditorEditCommand command) =>
+      unawaited(ref.read(editorBridgeProvider).execCommand(command));
 
-  void _adjustFontSize(double delta) {
-    unawaited(
-      ref
-          .read(settingsControllerProvider.notifier)
-          .update((s) => s.copyWith(fontSize: s.fontSize + delta)),
-    );
-  }
+  void _adjustFontSize(double delta) => unawaited(
+    ref
+        .read(settingsControllerProvider.notifier)
+        .update((s) => s.copyWith(fontSize: s.fontSize + delta)),
+  );
 
-  void _resetFontSize() {
-    unawaited(
-      ref
-          .read(settingsControllerProvider.notifier)
-          .update(
-            (s) => s.copyWith(fontSize: AppSettingsBounds.defaultFontSize),
-          ),
-    );
-  }
+  void _resetFontSize() => unawaited(
+    ref
+        .read(settingsControllerProvider.notifier)
+        .update((s) => s.copyWith(fontSize: AppSettingsBounds.defaultFontSize)),
+  );
+
+  void _toggleLeftSidebar() => unawaited(
+    ref
+        .read(settingsControllerProvider.notifier)
+        .update((s) => s.copyWith(sidebarVisible: !s.sidebarVisible)),
+  );
+
+  void _toggleRightSidebar() => unawaited(
+    ref
+        .read(settingsControllerProvider.notifier)
+        .update((s) => s.copyWith(rightSidebarVisible: !s.rightSidebarVisible)),
+  );
+
+  void _resizeLeftSidebar(double width) => unawaited(
+    ref
+        .read(settingsControllerProvider.notifier)
+        .update((s) => s.copyWith(sidebarWidth: width)),
+  );
+
+  void _resizeRightSidebar(double width) => unawaited(
+    ref
+        .read(settingsControllerProvider.notifier)
+        .update((s) => s.copyWith(rightSidebarWidth: width)),
+  );
 
   Future<void> _openDataDir() async {
     final dataDir = ref.read(appPathsProvider).dataDir.path;
@@ -177,12 +193,9 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
   @override
   Widget build(BuildContext context) {
     final editorState = ref.watch(editorControllerProvider);
-    final tokens = context.meloaTokens;
     if (editorState.hasDocument || editorState.isLoading) {
       _webViewMounted = true;
     }
-
-    final body = _buildCanvas(editorState);
 
     return CallbackShortcuts(
       bindings: {
@@ -202,50 +215,169 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
             _dispatchShortcut(EditorShortcutAction.zoomOut),
         const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
             _dispatchShortcut(EditorShortcutAction.zoomReset),
+        const SingleActivator(
+          LogicalKeyboardKey.backslash,
+          control: true,
+        ): () =>
+            _dispatchShortcut(EditorShortcutAction.toggleLeftSidebar),
+        const SingleActivator(
+          LogicalKeyboardKey.backslash,
+          control: true,
+          shift: true,
+        ): () =>
+            _dispatchShortcut(EditorShortcutAction.toggleRightSidebar),
       },
       child: Focus(
         autofocus: true,
         child: Platform.isWindows
-            ? Scaffold(
-                body: Column(
+            ? _buildDesktopShell(context, editorState)
+            : Scaffold(
+                appBar: _buildMobileAppBar(context, editorState),
+                body: _buildCanvas(editorState),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopShell(
+    BuildContext context,
+    EditorDocumentState editorState,
+  ) {
+    final tokens = context.meloaTokens;
+    final settings = ref.watch(settingsControllerProvider);
+    final busy = editorState.isLoading;
+
+    return Scaffold(
+      backgroundColor: tokens.chromeBackground,
+      body: Column(
+        children: [
+          DesktopTitleBar(
+            backgroundColor: tokens.chromeBackground,
+            leadingAction: SidebarToggleButton(
+              side: SidePanelSide.left,
+              isOpen: settings.sidebarVisible,
+              tooltip: settings.sidebarVisible
+                  ? r'隐藏左侧栏 (Ctrl+\)'
+                  : r'显示左侧栏 (Ctrl+\)',
+              onPressed: _toggleLeftSidebar,
+            ),
+            menuBar: DesktopMenuBar(
+              onNewFile: _createFile,
+              onOpenFile: _openFile,
+              onOpenRecentFile: _openRecentFile,
+              onSaveFile: _saveFile,
+              onReloadFile: _reloadFromMenu,
+              onCloseFile: _closeFile,
+              onOpenSettings: _openSettings,
+              onExitApp: () => unawaited(windowManager.close()),
+              onEditCommand: _execEditCommand,
+              onZoomIn: () => _adjustFontSize(_fontSizeStep),
+              onZoomOut: () => _adjustFontSize(-_fontSizeStep),
+              onZoomReset: _resetFontSize,
+              onOpenDataDir: () => unawaited(_openDataDir()),
+              onShowShortcuts: () => unawaited(showShortcutsDialog(context)),
+              onToggleLeftSidebar: _toggleLeftSidebar,
+              onToggleRightSidebar: _toggleRightSidebar,
+            ),
+            center: editorState.hasDocument
+                ? _DocumentStatusChip(
+                    editorState: editorState,
+                    onClose: busy ? null : _closeFile,
+                  )
+                : null,
+            trailing: Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: SidebarToggleButton(
+                side: SidePanelSide.right,
+                isOpen: settings.rightSidebarVisible,
+                tooltip: settings.rightSidebarVisible
+                    ? r'隐藏右侧栏 (Ctrl+Shift+\)'
+                    : r'显示右侧栏 (Ctrl+Shift+\)',
+                onPressed: _toggleRightSidebar,
+              ),
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final openCount =
+                    (settings.sidebarVisible ? 1 : 0) +
+                    (settings.rightSidebarVisible ? 1 : 0);
+                final effectiveMaxSide = openCount > 0
+                    ? ((constraints.maxWidth - 300) / openCount).clamp(
+                        160.0,
+                        AppSettingsBounds.maxSidebarWidth,
+                      )
+                    : AppSettingsBounds.maxSidebarWidth;
+                final effectiveMinSide =
+                    effectiveMaxSide < AppSettingsBounds.minSidebarWidth
+                    ? effectiveMaxSide
+                    : AppSettingsBounds.minSidebarWidth;
+
+                return Row(
                   children: [
-                    DesktopTitleBar(
-                      backgroundColor: tokens.sidebarBackground,
-                      showBottomBorder: true,
-                      menuBar: DesktopMenuBar(
-                        onNewFile: _createFile,
-                        onOpenFile: _openFile,
-                        onOpenRecentFile: _openRecentFile,
-                        onSaveFile: _saveFile,
-                        onReloadFile: _reloadFromMenu,
-                        onCloseFile: _closeFile,
+                    ResizableSidePanel(
+                      side: SidePanelSide.left,
+                      visible: settings.sidebarVisible,
+                      width: settings.sidebarWidth,
+                      minWidth: effectiveMinSide,
+                      maxWidth: effectiveMaxSide,
+                      onResizeEnd: _resizeLeftSidebar,
+                      child: LeftSidebarPanel(
+                        onCreateFile: busy ? null : _createFile,
+                        onOpenFile: busy ? null : _openFile,
+                        onOpenRecentFile: busy ? null : _openRecentFile,
+                      ),
+                    ),
+                    Expanded(
+                      child: AnimatedPadding(
+                        duration: MeloaMotion.normal,
+                        curve: MeloaMotion.spring,
+                        padding: EdgeInsets.fromLTRB(
+                          settings.sidebarVisible ? 2 : 8,
+                          2,
+                          settings.rightSidebarVisible ? 2 : 8,
+                          2,
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: tokens.canvasBackground,
+                            borderRadius: MeloaRadius.canvasIsland,
+                            border: Border.all(color: tokens.glassBorder),
+                            boxShadow: tokens.shadowSubtle,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: MeloaRadius.canvasIsland,
+                            child: _buildCanvas(editorState),
+                          ),
+                        ),
+                      ),
+                    ),
+                    ResizableSidePanel(
+                      side: SidePanelSide.right,
+                      visible: settings.rightSidebarVisible,
+                      width: settings.rightSidebarWidth,
+                      minWidth: effectiveMinSide,
+                      maxWidth: effectiveMaxSide,
+                      onResizeEnd: _resizeRightSidebar,
+                      child: RightSidebarPanel(
                         onOpenSettings: _openSettings,
-                        onExitApp: () => unawaited(windowManager.close()),
-                        onEditCommand: _execEditCommand,
                         onZoomIn: () => _adjustFontSize(_fontSizeStep),
                         onZoomOut: () => _adjustFontSize(-_fontSizeStep),
                         onZoomReset: _resetFontSize,
-                        onOpenDataDir: () => unawaited(_openDataDir()),
-                        onShowShortcuts: () =>
-                            unawaited(showShortcutsDialog(context)),
                       ),
-                      center: editorState.hasDocument
-                          ? _DocumentStatusChip(
-                              editorState: editorState,
-                              onClose: editorState.isLoading
-                                  ? null
-                                  : _closeFile,
-                            )
-                          : null,
                     ),
-                    Expanded(child: body),
                   ],
-                ),
-              )
-            : Scaffold(
-                appBar: _buildMobileAppBar(context, editorState),
-                body: body,
-              ),
+                );
+              },
+            ),
+          ),
+          EditorStatusBar(
+            onZoomReset: _resetFontSize,
+            onOpenSettings: _openSettings,
+            onShowShortcuts: () => unawaited(showShortcutsDialog(context)),
+          ),
+        ],
       ),
     );
   }
@@ -351,51 +483,48 @@ class _DocumentStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.meloaTokens;
-    final statusLabel = editorState.isSaving
-        ? '保存中...'
-        : editorState.isDirty
-        ? '未保存'
-        : '已保存';
 
-    return ConstrainedBox(
+    return Container(
       constraints: const BoxConstraints(maxWidth: 360),
+      padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
+      decoration: BoxDecoration(
+        color: tokens.surfaceElevated.withValues(alpha: 0.72),
+        borderRadius: MeloaRadius.control,
+        border: Border.all(color: tokens.glassBorder),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(LucideIcons.fileText, size: 14, color: tokens.textSecondary),
+          Icon(LucideIcons.fileText, size: 13, color: tokens.textSecondary),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               editorState.fileName,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelLarge,
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: tokens.textPrimary),
             ),
           ),
-          if (editorState.isDirty) ...[
+          if (editorState.isDirty || editorState.isSaving) ...[
             const SizedBox(width: 6),
-            Container(
+            AnimatedContainer(
+              duration: MeloaMotion.fast,
               width: 6,
               height: 6,
               decoration: BoxDecoration(
-                color: tokens.accent,
+                color: editorState.isSaving ? tokens.warning : tokens.accent,
                 shape: BoxShape.circle,
               ),
             ),
           ],
-          const SizedBox(width: 8),
-          Text(
-            statusLabel,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: tokens.textMuted),
-          ),
           const SizedBox(width: 4),
           IconButton(
             tooltip: '关闭文档 (Ctrl+W)',
             visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+            constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
             padding: EdgeInsets.zero,
-            icon: Icon(LucideIcons.x, size: 14, color: tokens.textSecondary),
+            icon: Icon(LucideIcons.x, size: 12.5, color: tokens.textMuted),
             onPressed: onClose,
           ),
         ],
