@@ -117,6 +117,10 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     unawaited(EditorFileActions.saveCurrentDocument(context, ref));
   }
 
+  void _reloadFromMenu() {
+    unawaited(EditorFileActions.reloadCurrentDocument(context, ref));
+  }
+
   void _reloadFile() {
     unawaited(ref.read(editorControllerProvider.notifier).reloadFromDisk());
   }
@@ -213,7 +217,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
                         onOpenFile: _openFile,
                         onOpenRecentFile: _openRecentFile,
                         onSaveFile: _saveFile,
-                        onReloadFile: _reloadFile,
+                        onReloadFile: _reloadFromMenu,
                         onCloseFile: _closeFile,
                         onOpenSettings: _openSettings,
                         onExitApp: () => unawaited(windowManager.close()),

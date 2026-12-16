@@ -11,6 +11,7 @@ import 'package:meloa/features/editor/domain/editor_constants.dart';
 import 'package:meloa/features/editor/presentation/editor_controller.dart';
 import 'package:meloa/features/settings/presentation/settings_shell.dart';
 import 'package:meloa/features/workspace/data/recent_files_repository.dart';
+import 'package:path/path.dart' as p;
 
 /// 桌面端顶部原生 MenuBar (文件 / 编辑 / 视图 / 帮助), 基于 Material 3 MenuBar 构建
 class DesktopMenuBar extends ConsumerWidget {
@@ -59,6 +60,10 @@ class DesktopMenuBar extends ConsumerWidget {
     final busy = editorState.isLoading;
     final hasDoc = editorState.hasDocument;
     final canEdit = hasDoc && !busy;
+    final titleCounts = <String, int>{};
+    for (final file in recentFiles) {
+      titleCounts[file.title] = (titleCounts[file.title] ?? 0) + 1;
+    }
 
     final topButtonStyle = ButtonStyle(
       padding: const WidgetStatePropertyAll(
@@ -134,11 +139,19 @@ class DesktopMenuBar extends ConsumerWidget {
                       onPressed: busy
                           ? null
                           : () => onOpenRecentFile(file.filePath),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 260),
-                        child: Text(
-                          file.title,
-                          overflow: TextOverflow.ellipsis,
+                      child: Tooltip(
+                        message: file.filePath,
+                        waitDuration: const Duration(milliseconds: 400),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 280),
+                          child: Text(
+                            _formatRecentLabel(
+                              file,
+                              duplicateTitle:
+                                  (titleCounts[file.title] ?? 0) > 1,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                     ),
@@ -163,7 +176,9 @@ class DesktopMenuBar extends ConsumerWidget {
             _item(
               context,
               label: '重新加载',
-              onPressed: canEdit ? onReloadFile : null,
+              onPressed: (canEdit && !editorState.isSaving)
+                  ? onReloadFile
+                  : null,
             ),
             _item(
               context,
@@ -305,6 +320,19 @@ class DesktopMenuBar extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  static String _formatRecentLabel(
+    RecentFileEntry file, {
+    required bool duplicateTitle,
+  }) {
+    if (!duplicateTitle) {
+      return file.title;
+    }
+    final parentDir = p.dirname(file.filePath);
+    final parentName = p.basename(parentDir);
+    final suffix = parentName.isEmpty ? parentDir : parentName;
+    return '${file.title} - $suffix';
   }
 
   MenuItemButton _item(
