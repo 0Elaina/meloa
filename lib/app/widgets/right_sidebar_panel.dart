@@ -8,7 +8,7 @@ import 'package:meloa/features/editor/presentation/editor_controller.dart';
 import 'package:meloa/features/settings/presentation/settings_shell.dart';
 import 'package:path/path.dart' as p;
 
-/// 右侧栏内容面板: 当前文档属性、保存状态与排版快捷入口
+/// 右侧栏内容面板: 当前文档属性, 保存状态与排版快捷入口
 class RightSidebarPanel extends ConsumerWidget {
   const RightSidebarPanel({
     super.key,

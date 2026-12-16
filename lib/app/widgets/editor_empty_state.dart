@@ -12,7 +12,7 @@ import 'package:meloa/app/widgets/meloa_brand_mark.dart';
 import 'package:meloa/features/workspace/data/recent_files_repository.dart';
 import 'package:path/path.dart' as p;
 
-/// 无打开文档时的分层氛围起始页: 柔和氛围光底层、毛玻璃快捷卡片与最近文档列表
+/// 无打开文档时的分层氛围起始页: 柔和氛围光底层, 毛玻璃快捷卡片与最近文档列表
 class EditorEmptyState extends ConsumerWidget {
   const EditorEmptyState({
     super.key,

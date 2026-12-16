@@ -32,7 +32,7 @@ import 'package:meloa/features/settings/presentation/settings_entry.dart';
 import 'package:meloa/features/settings/presentation/settings_shell.dart';
 import 'package:window_manager/window_manager.dart';
 
-/// 浮岛分层主窗口宿主: 双可折叠拖拽侧栏、圆角画布浮岛、常驻复用唯一 WebView 与极简状态栏
+/// 浮岛分层主窗口宿主: 双可折叠拖拽侧栏, 圆角画布浮岛, 常驻复用唯一 WebView 与极简状态栏
 class EditorHostPage extends ConsumerStatefulWidget {
   const EditorHostPage({super.key});
 

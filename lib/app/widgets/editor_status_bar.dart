@@ -8,7 +8,7 @@ import 'package:meloa/features/editor/presentation/editor_controller.dart';
 import 'package:meloa/features/settings/presentation/settings_shell.dart';
 import 'package:path/path.dart' as p;
 
-/// 桌面端底部极简状态栏: 展示保存状态、路径摘要、字号快捷缩放与外观入口
+/// 桌面端底部极简状态栏: 展示保存状态, 路径摘要, 字号快捷缩放与外观入口
 class EditorStatusBar extends ConsumerWidget {
   const EditorStatusBar({
     super.key,
