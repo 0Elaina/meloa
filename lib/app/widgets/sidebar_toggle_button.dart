@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:meloa/app/theme/meloa_motion.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
+import 'package:motor/motor.dart';
 
 /// 侧栏方位枚举, 供开关图标与可拖拽面板复用
 enum SidePanelSide { left, right }
@@ -57,16 +58,15 @@ class _SidebarToggleButtonState extends State<SidebarToggleButton> {
                   : Colors.transparent,
               borderRadius: MeloaRadius.chip,
             ),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(end: widget.isOpen ? 1.0 : 0.0),
-              duration: MeloaMotion.fast,
-              curve: MeloaMotion.easeOut,
+            child: SingleMotionBuilder(
+              value: widget.isOpen ? 1.0 : 0.0,
+              motion: MeloaMotion.interactiveSpring,
               builder: (_, fillProgress, _) => CustomPaint(
                 size: const Size(16, 13.5),
                 painter: _SidebarIconPainter(
                   side: widget.side,
                   color: strokeColor,
-                  fillProgress: fillProgress,
+                  fillProgress: fillProgress.clamp(0.0, 1.0),
                 ),
               ),
             ),

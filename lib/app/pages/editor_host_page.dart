@@ -331,9 +331,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
                       ),
                     ),
                     Expanded(
-                      child: AnimatedPadding(
-                        duration: MeloaMotion.normal,
-                        curve: MeloaMotion.spring,
+                      child: Padding(
                         padding: EdgeInsets.fromLTRB(
                           settings.sidebarVisible ? 2 : 8,
                           2,

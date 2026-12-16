@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:meloa/app/theme/meloa_motion.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 import 'package:meloa/app/widgets/sidebar_toggle_button.dart';
+import 'package:motor/motor.dart';
 
-/// 平滑折叠与拖拽调宽的通用侧栏容器, 收起结束后卸载子树避免焦点泄漏与无障碍树异常
+/// 零逐帧重排的物理弹簧侧栏容器: 占位一步到位避免 WebView2 频繁重建纹理, 内容以纯 GPU 弹簧滑入
 class ResizableSidePanel extends StatefulWidget {
   const ResizableSidePanel({
     super.key,
@@ -29,21 +30,23 @@ class ResizableSidePanel extends StatefulWidget {
 }
 
 class _ResizableSidePanelState extends State<ResizableSidePanel> {
+  static const double _slideDistance = 18.0;
+
   double? _dragWidth;
   bool _sashHovered = false;
-  late bool _keepMounted;
+  late bool _mountedPanel;
 
   @override
   void initState() {
     super.initState();
-    _keepMounted = widget.visible;
+    _mountedPanel = widget.visible;
   }
 
   @override
   void didUpdateWidget(covariant ResizableSidePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.visible && !_keepMounted) {
-      _keepMounted = true;
+    if (widget.visible && !_mountedPanel) {
+      _mountedPanel = true;
     }
   }
 
@@ -83,9 +86,13 @@ class _ResizableSidePanelState extends State<ResizableSidePanel> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_mountedPanel) {
+      return const SizedBox.shrink();
+    }
+
     final tokens = context.meloaTokens;
     final isDragging = _dragWidth != null;
-    final targetWidth = widget.visible ? _effectiveWidth : 0.0;
+    final slideSign = widget.side == SidePanelSide.left ? -1.0 : 1.0;
 
     final sash = MouseRegion(
       cursor: SystemMouseCursors.resizeColumn,
@@ -117,43 +124,52 @@ class _ResizableSidePanelState extends State<ResizableSidePanel> {
       ),
     );
 
-    return AnimatedContainer(
-      duration: isDragging ? Duration.zero : MeloaMotion.normal,
-      curve: MeloaMotion.spring,
-      width: targetWidth,
-      onEnd: () {
-        if (!widget.visible && _keepMounted && mounted) {
-          setState(() => _keepMounted = false);
-        }
-      },
-      child: _keepMounted
-          ? IgnorePointer(
-              ignoring: !widget.visible,
-              child: ExcludeSemantics(
-                excluding: !widget.visible,
-                child: FocusScope(
-                  canRequestFocus: widget.visible,
-                  skipTraversal: !widget.visible,
-                  child: ClipRect(
-                    child: OverflowBox(
-                      alignment: widget.side == SidePanelSide.left
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      minWidth: _effectiveWidth,
-                      maxWidth: _effectiveWidth,
-                      child: Row(
-                        children: [
-                          if (widget.side == SidePanelSide.right) sash,
-                          Expanded(child: widget.child),
-                          if (widget.side == SidePanelSide.left) sash,
-                        ],
-                      ),
+    final content = Row(
+      children: [
+        if (widget.side == SidePanelSide.right) sash,
+        Expanded(child: widget.child),
+        if (widget.side == SidePanelSide.left) sash,
+      ],
+    );
+
+    return SizedBox(
+      width: _effectiveWidth,
+      child: IgnorePointer(
+        ignoring: !widget.visible,
+        child: ExcludeSemantics(
+          excluding: !widget.visible,
+          child: FocusScope(
+            canRequestFocus: widget.visible,
+            skipTraversal: !widget.visible,
+            child: ClipRect(
+              child: SingleMotionBuilder(
+                from: 0.0,
+                value: widget.visible ? 1.0 : 0.0,
+                motion: widget.visible
+                    ? MeloaMotion.panelSpring
+                    : MeloaMotion.interactiveSpring,
+                onAnimationStatusChanged: (status) {
+                  if (!status.isAnimating && !widget.visible && mounted) {
+                    setState(() => _mountedPanel = false);
+                  }
+                },
+                child: content,
+                builder: (context, progress, child) {
+                  final clamped = progress.clamp(0.0, 1.0);
+                  final dx = slideSign * _slideDistance * (1.0 - clamped);
+                  return Opacity(
+                    opacity: clamped,
+                    child: Transform.translate(
+                      offset: Offset(dx, 0),
+                      child: child,
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
-            )
-          : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
