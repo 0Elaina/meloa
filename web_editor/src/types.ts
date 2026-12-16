@@ -6,7 +6,9 @@ export type ShortcutAction =
   | 'openSettings'
   | 'zoomIn'
   | 'zoomOut'
-  | 'zoomReset';
+  | 'zoomReset'
+  | 'toggleLeftSidebar'
+  | 'toggleRightSidebar';
 
 export type EditorEditCommand = 'undo' | 'redo' | 'cut' | 'copy' | 'selectAll';
 

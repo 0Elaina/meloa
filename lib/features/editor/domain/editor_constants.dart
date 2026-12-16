@@ -25,6 +25,8 @@ enum EditorShortcutAction {
   zoomIn,
   zoomOut,
   zoomReset,
+  toggleLeftSidebar,
+  toggleRightSidebar,
 }
 
 /// Flutter 菜单栏派发给前端编辑器的标准编辑命令

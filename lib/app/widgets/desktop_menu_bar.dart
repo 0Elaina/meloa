@@ -269,7 +269,7 @@ class DesktopMenuBar extends ConsumerWidget {
                 context,
                 icon: LucideIcons.panelLeft,
                 label: settings.sidebarVisible ? '隐藏左侧栏' : '显示左侧栏',
-                shortcut: 'Ctrl+B',
+                shortcut: r'Ctrl+\',
                 onPressed: onToggleLeftSidebar,
               ),
             if (onToggleRightSidebar != null)
@@ -277,7 +277,7 @@ class DesktopMenuBar extends ConsumerWidget {
                 context,
                 icon: LucideIcons.panelRight,
                 label: settings.rightSidebarVisible ? '隐藏右侧栏' : '显示右侧栏',
-                shortcut: 'Ctrl+Shift+B',
+                shortcut: r'Ctrl+Shift+\',
                 onPressed: onToggleRightSidebar,
               ),
             if (onToggleLeftSidebar != null || onToggleRightSidebar != null)
