@@ -58,8 +58,18 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
   }
 
   void _saveFile() {
+    unawaited(EditorFileActions.saveCurrentDocument(context, ref));
+  }
+
+  void _reloadFile() {
+    unawaited(ref.read(editorControllerProvider.notifier).reloadFromDisk());
+  }
+
+  void _overwriteFile() {
     unawaited(
-      ref.read(editorControllerProvider.notifier).saveNow(showFeedback: true),
+      ref
+          .read(editorControllerProvider.notifier)
+          .saveNow(showFeedback: true, forceOverwrite: true),
     );
   }
 
@@ -71,7 +81,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
   Widget build(BuildContext context) {
     final editorState = ref.watch(editorControllerProvider);
     final tokens = context.meloaTokens;
-    if (editorState.hasDocument) {
+    if (editorState.hasDocument || editorState.isLoading) {
       _webViewMounted = true;
     }
 
@@ -110,23 +120,34 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
       onOpenFile: _openFile,
       onCreateFile: _createFile,
     );
-    return Stack(
+    return Column(
       children: [
-        Positioned.fill(
-          child: _webViewMounted
-              ? IndexedStack(
-                  index: editorState.hasDocument ? 1 : 0,
-                  children: [emptyState, const EditorWebView()],
-                )
-              : emptyState,
-        ),
-        if (editorState.isLoading)
-          const Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: LinearProgressIndicator(minHeight: 2),
+        if (editorState.hasExternalConflict)
+          _ExternalConflictBanner(
+            onReload: _reloadFile,
+            onOverwrite: _overwriteFile,
           ),
+        Expanded(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: _webViewMounted
+                    ? IndexedStack(
+                        index: editorState.hasDocument ? 1 : 0,
+                        children: [emptyState, const EditorWebView()],
+                      )
+                    : emptyState,
+              ),
+              if (editorState.isLoading)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -259,6 +280,51 @@ class _DocumentStatusChip extends StatelessWidget {
           onPressed: onClose,
         ),
       ],
+    );
+  }
+}
+
+class _ExternalConflictBanner extends StatelessWidget {
+  const _ExternalConflictBanner({
+    required this.onReload,
+    required this.onOverwrite,
+  });
+
+  final VoidCallback onReload;
+  final VoidCallback onOverwrite;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.meloaTokens;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: tokens.warning.withValues(alpha: 0.12),
+        border: Border(bottom: BorderSide(color: tokens.borderSubtle)),
+      ),
+      child: Row(
+        children: [
+          Icon(LucideIcons.triangleAlert, size: 15, color: tokens.warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '磁盘文件已被外部修改, 已暂停自动保存',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          TextButton(onPressed: onReload, child: const Text('重新加载')),
+          const SizedBox(width: 6),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: tokens.warning,
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: onOverwrite,
+            child: const Text('覆盖保存'),
+          ),
+        ],
+      ),
     );
   }
 }

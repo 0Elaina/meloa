@@ -4,6 +4,53 @@ import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 /// 存在未保存修改时的用户确认结果
 enum UnsavedChangesDecision { save, discard, cancel }
 
+/// 检测到外部修改冲突时的用户确认结果
+enum ExternalConflictDecision { reload, overwrite, cancel }
+
+/// 弹出外部修改冲突三态确认框 (重新加载或放弃本地更改 / 覆盖保存 / 取消)
+Future<ExternalConflictDecision> showExternalConflictDialog(
+  BuildContext context, {
+  required String fileName,
+  bool isLeaving = false,
+}) async {
+  final tokens = context.meloaTokens;
+  final result = await showDialog<ExternalConflictDecision>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('磁盘文件已被外部修改'),
+        content: Text(
+          isLeaving
+              ? '文档 "$fileName" 在磁盘上已有外部更新, 离开前请选择保留磁盘版本还是覆盖保存'
+              : '文档 "$fileName" 已被其他程序修改, 继续覆盖将丢失外部更改',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(
+              dialogContext,
+            ).pop(ExternalConflictDecision.cancel),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(
+              dialogContext,
+            ).pop(ExternalConflictDecision.reload),
+            child: Text(isLeaving ? '放弃本地更改' : '重新加载磁盘版本'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: tokens.warning),
+            onPressed: () => Navigator.of(
+              dialogContext,
+            ).pop(ExternalConflictDecision.overwrite),
+            child: const Text('覆盖保存'),
+          ),
+        ],
+      );
+    },
+  );
+  return result ?? ExternalConflictDecision.cancel;
+}
+
 /// 弹出未保存更改三态确认框 (保存 / 不保存 / 取消)
 Future<UnsavedChangesDecision> showUnsavedChangesDialog(
   BuildContext context, {

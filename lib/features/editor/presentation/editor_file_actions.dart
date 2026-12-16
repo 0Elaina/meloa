@@ -13,24 +13,86 @@ import 'package:meloa/features/editor/presentation/editor_controller.dart';
 import 'package:meloa/features/editor/presentation/editor_dialogs.dart';
 import 'package:path/path.dart' as p;
 
-/// 承接需要界面交互的文档打开, 新建, 关闭与未保存确认流程
+/// 承接需要界面交互的文档打开, 新建, 保存冲突与关闭确认流程
 final class EditorFileActions {
   const EditorFileActions._();
 
   static const List<String> _markdownPickerExtensions = ['md', 'markdown'];
 
-  /// 校验能否安全离开当前文档: 自动保存开启时静默刷盘, 关闭时弹三态确认框
-  static Future<bool> confirmCanLeaveDocument(
+  /// 手动保存当前文档, 若存在外部修改冲突则弹窗确认覆盖或重新加载
+  static Future<void> saveCurrentDocument(
     BuildContext context,
     WidgetRef ref,
   ) async {
     final editorState = ref.read(editorControllerProvider);
-    if (!editorState.hasDocument || !editorState.isDirty) {
+    final controller = ref.read(editorControllerProvider.notifier);
+    if (!editorState.hasDocument) {
+      return;
+    }
+
+    if (editorState.hasExternalConflict) {
+      final decision = await showExternalConflictDialog(
+        context,
+        fileName: editorState.fileName,
+      );
+      switch (decision) {
+        case ExternalConflictDecision.reload:
+          await controller.reloadFromDisk();
+        case ExternalConflictDecision.overwrite:
+          await controller.saveNow(showFeedback: true, forceOverwrite: true);
+        case ExternalConflictDecision.cancel:
+          return;
+      }
+      return;
+    }
+
+    await controller.saveNow(showFeedback: true);
+  }
+
+  /// 校验能否安全离开当前文档: 结合前端实时版本判断脏态并处理外部冲突
+  static Future<bool> confirmCanLeaveDocument(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final controller = ref.read(editorControllerProvider.notifier);
+    final editorState = ref.read(editorControllerProvider);
+    if (!editorState.hasDocument) {
+      return true;
+    }
+
+    if (editorState.hasExternalConflict) {
+      if (!context.mounted) {
+        return false;
+      }
+      final decision = await showExternalConflictDialog(
+        context,
+        fileName: editorState.fileName,
+        isLeaving: true,
+      );
+      return switch (decision) {
+        ExternalConflictDecision.reload => true,
+        ExternalConflictDecision.overwrite => controller.saveNow(
+          forceOverwrite: true,
+        ),
+        ExternalConflictDecision.cancel => false,
+      };
+    }
+
+    if (!await controller.hasUnsavedChanges()) {
       return true;
     }
 
     if (ref.read(settingsControllerProvider).autoSaveEnabled) {
-      return ref.read(editorControllerProvider.notifier).saveNow();
+      final saved = await controller.saveNow();
+      if (saved) {
+        return true;
+      }
+      // 自动保存期间如触发外部修改冲突, 转交用户弹窗决定
+      if (ref.read(editorControllerProvider).hasExternalConflict &&
+          context.mounted) {
+        return confirmCanLeaveDocument(context, ref);
+      }
+      return false;
     }
 
     if (!context.mounted) {
@@ -41,14 +103,13 @@ final class EditorFileActions {
       fileName: editorState.fileName,
     );
     return switch (decision) {
-      UnsavedChangesDecision.save =>
-        ref.read(editorControllerProvider.notifier).saveNow(),
+      UnsavedChangesDecision.save => controller.saveNow(),
       UnsavedChangesDecision.discard => true,
       UnsavedChangesDecision.cancel => false,
     };
   }
 
-  /// 调用系统文件选择器打开本地 Markdown 文档
+  /// 调用系统文件选择器打开本地 Markdown 文档 (Android 外部文件显式导入私有工作区)
   static Future<void> pickAndOpenFile(
     BuildContext context,
     WidgetRef ref,
@@ -66,6 +127,21 @@ final class EditorFileActions {
     if (!await confirmCanLeaveDocument(context, ref)) {
       return;
     }
+
+    if (Platform.isAndroid) {
+      final importedPath = await _importToPrivateWorkspace(
+        ref,
+        sourcePath: selectedPath,
+        preferredName: picked?.name,
+      );
+      if (importedPath != null) {
+        await ref
+            .read(editorControllerProvider.notifier)
+            .openFile(importedPath);
+      }
+      return;
+    }
+
     await ref.read(editorControllerProvider.notifier).openFile(selectedPath);
   }
 
@@ -126,6 +202,43 @@ final class EditorFileActions {
       return;
     }
     await ref.read(editorControllerProvider.notifier).closeDocument();
+  }
+
+  /// Android 端尚未接入完整 SAF 读写前, 将选择器返回的缓存副本显式导入私有工作区避免静默丢稿
+  static Future<String?> _importToPrivateWorkspace(
+    WidgetRef ref, {
+    required String sourcePath,
+    String? preferredName,
+  }) async {
+    final fs = ref.read(fileSystemAdapterProvider);
+    final workspaceDir = ref.read(appPathsProvider).defaultWorkspaceDir.path;
+    final rawName = (preferredName != null && preferredName.trim().isNotEmpty)
+        ? preferredName.trim()
+        : p.basename(sourcePath);
+    final baseName = p.basenameWithoutExtension(rawName);
+    final ext = FsFilterRules.isMarkdownFile(rawName)
+        ? p.extension(rawName)
+        : EditorBridgeConstants.defaultMarkdownExt;
+
+    try {
+      final content = await fs.readText(sourcePath);
+      var candidate = '$baseName$ext';
+      var index = 1;
+      while (await fs.exists(p.join(workspaceDir, candidate))) {
+        candidate = '${baseName}_$index$ext';
+        index += 1;
+      }
+      final created = await fs.createFile(
+        workspaceDir,
+        candidate,
+        initialContent: content,
+      );
+      AppNotifier.showInfo('已导入应用工作区: ${created.name}');
+      return created.path;
+    } catch (error) {
+      AppNotifier.showException(error);
+      return null;
+    }
   }
 
   static String _resolveInitialDirectory(WidgetRef ref) {
