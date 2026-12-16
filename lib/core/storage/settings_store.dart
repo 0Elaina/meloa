@@ -106,8 +106,11 @@ AppSettings initialAppSettings(Ref ref) {
 /// 全局响应式偏好配置控制器
 @Riverpod(keepAlive: true)
 class SettingsController extends _$SettingsController {
+  bool _hasUnpersistedChanges = false;
+
   @override
   AppSettings build() {
+    _hasUnpersistedChanges = false;
     return ref.watch(initialAppSettingsProvider);
   }
 
@@ -117,7 +120,7 @@ class SettingsController extends _$SettingsController {
   ) async {
     final previous = state;
     final next = transform(previous).sanitized();
-    if (next == previous) {
+    if (next == previous && !_hasUnpersistedChanges) {
       return true;
     }
     state = next;
@@ -128,8 +131,12 @@ class SettingsController extends _$SettingsController {
     }
     try {
       await ref.read(settingsStoreProvider).save(next);
+      if (state == next) {
+        _hasUnpersistedChanges = false;
+      }
       return true;
     } catch (error, stackTrace) {
+      _hasUnpersistedChanges = true;
       ref
           .read(appLoggerProvider)
           .error('保存 settings.json 失败', error: error, stackTrace: stackTrace);
