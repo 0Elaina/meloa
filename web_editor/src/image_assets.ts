@@ -23,7 +23,6 @@ export interface ImageAssetContext {
 }
 
 export interface ImageAssetHandlers {
-  setContext: (context: ImageAssetContext) => void;
   proxyDomURL: (url: string) => string;
   onUpload: (file: File) => Promise<string>;
 }
@@ -39,17 +38,10 @@ function resolveImageExtension(file: File): string {
   return MIME_TO_EXT[file.type.toLowerCase()] ?? DEFAULT_EXT;
 }
 
-export function createImageAssetHandlers(): ImageAssetHandlers {
-  let context: ImageAssetContext = {
-    docId: '',
-    assetServerBaseUrl: '',
-  };
-
+export function createImageAssetHandlers(
+  context: ImageAssetContext,
+): ImageAssetHandlers {
   return {
-    setContext(next: ImageAssetContext): void {
-      context = next;
-    },
-
     proxyDomURL(url: string): string {
       const trimmed = url.trim();
       if (

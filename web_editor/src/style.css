@@ -34,3 +34,7 @@ body,
   padding: 36px 28px 96px;
   min-height: 100vh;
 }
+
+.meloa-doc-host[data-hidden='true'] {
+  display: none;
+}

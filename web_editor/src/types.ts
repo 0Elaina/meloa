@@ -27,7 +27,7 @@ export type EditorBridgeEvent =
   | { type: 'error'; message: string };
 
 export interface MeloaEditorGlobalApi {
-  loadDocument: (payload: EditorLoadPayload) => void;
+  loadDocument: (payload: EditorLoadPayload) => Promise<boolean>;
   getMarkdown: () => EditorMarkdownSnapshot;
   applyTheme: (payload: EditorThemePayload) => void;
   focus: () => void;
