@@ -104,7 +104,7 @@
   border-radius: 10px;
   border: 1px solid var(--meloa-border-subtle);
   background: var(--meloa-code-bg);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .milkdown .milkdown-code-block .cm-editor {
