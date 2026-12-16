@@ -55,6 +55,7 @@ final class AppLifecycleCoordinator {
       }
 
       await _runBackgroundFlushHooks(logger);
+      await windowManager.hide();
       await _disposeRuntimeServices(logger);
       await windowManager.setPreventClose(false);
       await windowManager.destroy();
@@ -82,15 +83,16 @@ final class AppLifecycleCoordinator {
   }
 
   Future<void> _disposeRuntimeServices(AppLogger logger) async {
+    const stepTimeout = Duration(seconds: 2);
     try {
-      await _ref.read(localAssetServerProvider).close();
+      await _ref.read(localAssetServerProvider).close().timeout(stepTimeout);
     } catch (error, stackTrace) {
       logger.error('关闭本地回环服务失败', error: error, stackTrace: stackTrace);
     }
 
     if (_ref.exists(appDatabaseProvider)) {
       try {
-        await _ref.read(appDatabaseProvider).close();
+        await _ref.read(appDatabaseProvider).close().timeout(stepTimeout);
       } catch (error, stackTrace) {
         logger.error('关闭本地数据库失败', error: error, stackTrace: stackTrace);
       }
@@ -99,14 +101,14 @@ final class AppLifecycleCoordinator {
     final webViewEnv = _ref.read(webViewEnvironmentProvider);
     if (webViewEnv != null) {
       try {
-        await webViewEnv.dispose();
+        await webViewEnv.dispose().timeout(stepTimeout);
       } catch (error, stackTrace) {
         logger.error('释放 WebView2 环境失败', error: error, stackTrace: stackTrace);
       }
     }
 
     logger.info('Meloa 优雅退出完成');
-    await logger.close();
+    await logger.close().timeout(stepTimeout, onTimeout: () {});
   }
 }
 
