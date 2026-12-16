@@ -13,7 +13,7 @@ import 'package:meloa/features/settings/presentation/settings_shell.dart';
 import 'package:meloa/features/workspace/data/recent_files_repository.dart';
 import 'package:path/path.dart' as p;
 
-/// 桌面端顶部原生 MenuBar (文件 / 编辑 / 视图 / 帮助), 基于 Material 3 MenuBar 构建
+/// 桌面端顶部原生 MenuBar (文件 / 编辑 / 视图 / 帮助), 依托 AppTheme 全局桌面菜单样式
 class DesktopMenuBar extends ConsumerWidget {
   const DesktopMenuBar({
     super.key,
@@ -31,6 +31,8 @@ class DesktopMenuBar extends ConsumerWidget {
     required this.onZoomReset,
     required this.onOpenDataDir,
     required this.onShowShortcuts,
+    this.onToggleLeftSidebar,
+    this.onToggleRightSidebar,
   });
 
   final VoidCallback onNewFile;
@@ -47,6 +49,8 @@ class DesktopMenuBar extends ConsumerWidget {
   final VoidCallback onZoomReset;
   final VoidCallback onOpenDataDir;
   final VoidCallback onShowShortcuts;
+  final VoidCallback? onToggleLeftSidebar;
+  final VoidCallback? onToggleRightSidebar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,13 +71,22 @@ class DesktopMenuBar extends ConsumerWidget {
 
     final topButtonStyle = ButtonStyle(
       padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 10),
+        EdgeInsets.symmetric(horizontal: 9),
       ),
-      minimumSize: const WidgetStatePropertyAll(Size(0, 28)),
-      maximumSize: const WidgetStatePropertyAll(Size(double.infinity, 28)),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 26)),
+      maximumSize: const WidgetStatePropertyAll(Size(double.infinity, 26)),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       shape: WidgetStatePropertyAll(
         RoundedRectangleBorder(borderRadius: MeloaRadius.chip),
       ),
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return tokens.surfaceHover;
+        }
+        return Colors.transparent;
+      }),
       foregroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.hovered) ||
             states.contains(WidgetState.focused)) {
@@ -81,24 +94,10 @@ class DesktopMenuBar extends ConsumerWidget {
         }
         return tokens.textSecondary;
       }),
-      overlayColor: WidgetStatePropertyAll(tokens.surfaceHover),
       textStyle: WidgetStatePropertyAll(
-        Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 12.5),
-      ),
-    );
-
-    final menuStyle = MenuStyle(
-      backgroundColor: WidgetStatePropertyAll(tokens.surfaceElevated),
-      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-      elevation: const WidgetStatePropertyAll(6),
-      shadowColor: WidgetStatePropertyAll(
-        tokens.shadowColor.withValues(alpha: 0.2),
-      ),
-      padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(
-          borderRadius: MeloaRadius.control,
-          side: BorderSide(color: tokens.borderSubtle),
+        Theme.of(context).textTheme.bodySmall?.copyWith(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
@@ -114,28 +113,30 @@ class DesktopMenuBar extends ConsumerWidget {
       children: [
         SubmenuButton(
           style: topButtonStyle,
-          menuStyle: menuStyle,
           menuChildren: [
             _item(
               context,
+              icon: LucideIcons.filePlus,
               label: '新建文档',
               shortcut: 'Ctrl+N',
               onPressed: busy ? null : onNewFile,
             ),
             _item(
               context,
+              icon: LucideIcons.folderOpen,
               label: '打开文档',
               shortcut: 'Ctrl+O',
               onPressed: busy ? null : onOpenFile,
             ),
             SubmenuButton(
-              menuStyle: menuStyle,
+              leadingIcon: const Icon(LucideIcons.clock, size: 14),
               menuChildren: [
                 if (recentFiles.isEmpty)
                   const MenuItemButton(onPressed: null, child: Text('暂无最近文档'))
                 else ...[
                   for (final file in recentFiles)
                     MenuItemButton(
+                      leadingIcon: const Icon(LucideIcons.fileText, size: 14),
                       onPressed: busy
                           ? null
                           : () => onOpenRecentFile(file.filePath),
@@ -143,7 +144,7 @@ class DesktopMenuBar extends ConsumerWidget {
                         message: file.filePath,
                         waitDuration: const Duration(milliseconds: 400),
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 280),
+                          constraints: const BoxConstraints(maxWidth: 260),
                           child: Text(
                             _formatRecentLabel(
                               file,
@@ -155,8 +156,9 @@ class DesktopMenuBar extends ConsumerWidget {
                         ),
                       ),
                     ),
-                  const Divider(height: 8),
+                  _divider(),
                   MenuItemButton(
+                    leadingIcon: const Icon(LucideIcons.trash2, size: 14),
                     onPressed: () => unawaited(
                       ref.read(recentFilesRepositoryProvider).clearAll(),
                     ),
@@ -166,15 +168,17 @@ class DesktopMenuBar extends ConsumerWidget {
               ],
               child: const Text('最近打开'),
             ),
-            const Divider(height: 8),
+            _divider(),
             _item(
               context,
+              icon: LucideIcons.save,
               label: '保存',
               shortcut: 'Ctrl+S',
               onPressed: (canEdit && !editorState.isSaving) ? onSaveFile : null,
             ),
             _item(
               context,
+              icon: LucideIcons.refreshCw,
               label: '重新加载',
               onPressed: (canEdit && !editorState.isSaving)
                   ? onReloadFile
@@ -182,19 +186,22 @@ class DesktopMenuBar extends ConsumerWidget {
             ),
             _item(
               context,
+              icon: LucideIcons.x,
               label: '关闭文档',
               shortcut: 'Ctrl+W',
               onPressed: canEdit ? onCloseFile : null,
             ),
-            const Divider(height: 8),
+            _divider(),
             _item(
               context,
+              icon: LucideIcons.settings,
               label: '设置',
               shortcut: 'Ctrl+,',
               onPressed: () => onOpenSettings(SettingsCategory.appearance),
             ),
             _item(
               context,
+              icon: LucideIcons.logOut,
               label: '退出',
               shortcut: 'Alt+F4',
               onPressed: onExitApp,
@@ -204,10 +211,10 @@ class DesktopMenuBar extends ConsumerWidget {
         ),
         SubmenuButton(
           style: topButtonStyle,
-          menuStyle: menuStyle,
           menuChildren: [
             _item(
               context,
+              icon: LucideIcons.undo2,
               label: '撤销',
               shortcut: 'Ctrl+Z',
               onPressed: canEdit
@@ -216,15 +223,17 @@ class DesktopMenuBar extends ConsumerWidget {
             ),
             _item(
               context,
+              icon: LucideIcons.redo2,
               label: '重做',
               shortcut: 'Ctrl+Y',
               onPressed: canEdit
                   ? () => onEditCommand(EditorEditCommand.redo)
                   : null,
             ),
-            const Divider(height: 8),
+            _divider(),
             _item(
               context,
+              icon: LucideIcons.scissors,
               label: '剪切',
               shortcut: 'Ctrl+X',
               onPressed: canEdit
@@ -233,6 +242,7 @@ class DesktopMenuBar extends ConsumerWidget {
             ),
             _item(
               context,
+              icon: LucideIcons.copy,
               label: '复制',
               shortcut: 'Ctrl+C',
               onPressed: canEdit
@@ -241,6 +251,7 @@ class DesktopMenuBar extends ConsumerWidget {
             ),
             _item(
               context,
+              icon: LucideIcons.squareCheck,
               label: '全选',
               shortcut: 'Ctrl+A',
               onPressed: canEdit
@@ -252,8 +263,25 @@ class DesktopMenuBar extends ConsumerWidget {
         ),
         SubmenuButton(
           style: topButtonStyle,
-          menuStyle: menuStyle,
           menuChildren: [
+            if (onToggleLeftSidebar != null)
+              _item(
+                context,
+                icon: LucideIcons.panelLeft,
+                label: settings.sidebarVisible ? '隐藏左侧栏' : '显示左侧栏',
+                shortcut: r'Ctrl+\',
+                onPressed: onToggleLeftSidebar,
+              ),
+            if (onToggleRightSidebar != null)
+              _item(
+                context,
+                icon: LucideIcons.panelRight,
+                label: settings.rightSidebarVisible ? '隐藏右侧栏' : '显示右侧栏',
+                shortcut: r'Ctrl+Shift+\',
+                onPressed: onToggleRightSidebar,
+              ),
+            if (onToggleLeftSidebar != null || onToggleRightSidebar != null)
+              _divider(),
             _themeModeItem(
               context,
               ref,
@@ -275,28 +303,32 @@ class DesktopMenuBar extends ConsumerWidget {
               mode: AppThemePreference.dark,
               current: settings.themeMode,
             ),
-            const Divider(height: 8),
+            _divider(),
             _item(
               context,
+              icon: LucideIcons.zoomIn,
               label: '放大字号',
               shortcut: 'Ctrl+=',
               onPressed: onZoomIn,
             ),
             _item(
               context,
+              icon: LucideIcons.zoomOut,
               label: '缩小字号',
               shortcut: 'Ctrl+-',
               onPressed: onZoomOut,
             ),
             _item(
               context,
+              icon: LucideIcons.rotateCcw,
               label: '重置字号',
               shortcut: 'Ctrl+0',
               onPressed: onZoomReset,
             ),
-            const Divider(height: 8),
+            _divider(),
             _item(
               context,
+              icon: LucideIcons.palette,
               label: '外观设置',
               onPressed: () => onOpenSettings(SettingsCategory.appearance),
             ),
@@ -305,13 +337,23 @@ class DesktopMenuBar extends ConsumerWidget {
         ),
         SubmenuButton(
           style: topButtonStyle,
-          menuStyle: menuStyle,
           menuChildren: [
-            _item(context, label: '打开数据目录', onPressed: onOpenDataDir),
-            _item(context, label: '快捷键一览', onPressed: onShowShortcuts),
-            const Divider(height: 8),
             _item(
               context,
+              icon: LucideIcons.folder,
+              label: '打开数据目录',
+              onPressed: onOpenDataDir,
+            ),
+            _item(
+              context,
+              icon: LucideIcons.keyboard,
+              label: '快捷键一览',
+              onPressed: onShowShortcuts,
+            ),
+            _divider(),
+            _item(
+              context,
+              icon: LucideIcons.info,
               label: '关于 Meloa',
               onPressed: () => onOpenSettings(SettingsCategory.data),
             ),
@@ -319,6 +361,13 @@ class DesktopMenuBar extends ConsumerWidget {
           child: const Text('帮助'),
         ),
       ],
+    );
+  }
+
+  static Widget _divider() {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Divider(height: 1),
     );
   }
 
@@ -337,25 +386,28 @@ class DesktopMenuBar extends ConsumerWidget {
 
   MenuItemButton _item(
     BuildContext context, {
+    required IconData icon,
     required String label,
     String? shortcut,
     VoidCallback? onPressed,
   }) {
     final tokens = context.meloaTokens;
     return MenuItemButton(
+      leadingIcon: Icon(icon, size: 14),
       onPressed: onPressed,
       trailingIcon: shortcut == null
           ? null
-          : Text(
-              shortcut,
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall?.copyWith(color: tokens.textMuted),
+          : Padding(
+              padding: const EdgeInsets.only(left: 20),
+              child: Text(
+                shortcut,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: tokens.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 120),
-        child: Text(label),
-      ),
+      child: Text(label),
     );
   }
 

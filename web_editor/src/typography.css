@@ -1,0 +1,132 @@
+/* Markdown 正文排版与一体化主题配色联动 */
+
+.milkdown .ProseMirror {
+  max-width: var(--meloa-editor-max-width, 820px);
+  margin: 0 auto;
+  padding: 40px 48px 128px;
+  min-height: 100vh;
+  line-height: 1.78;
+  color: var(--meloa-text-primary);
+  caret-color: var(--meloa-accent, #2563eb);
+}
+
+.milkdown .ProseMirror h1,
+.milkdown .ProseMirror h2 {
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  color: var(--meloa-heading-primary, var(--meloa-text-primary));
+}
+
+.milkdown .ProseMirror h3,
+.milkdown .ProseMirror h4,
+.milkdown .ProseMirror h5,
+.milkdown .ProseMirror h6 {
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  color: var(--meloa-heading-accent, var(--meloa-text-primary));
+}
+
+.milkdown .ProseMirror h1 {
+  margin-top: 1.5em;
+  margin-bottom: 0.65em;
+}
+
+.milkdown .ProseMirror h2 {
+  margin-top: 1.4em;
+  margin-bottom: 0.55em;
+  padding-bottom: 0.28em;
+  border-bottom: 1px solid color-mix(in srgb, var(--meloa-heading-accent), transparent 72%);
+}
+
+.milkdown .ProseMirror strong {
+  color: var(--meloa-heading-primary, var(--meloa-text-primary));
+  font-weight: 650;
+}
+
+.milkdown .ProseMirror em {
+  color: var(--meloa-text-secondary);
+}
+
+.milkdown .ProseMirror a {
+  color: var(--meloa-link, var(--meloa-accent));
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--meloa-link, var(--meloa-accent)), transparent 58%);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 140ms ease;
+}
+
+.milkdown .ProseMirror a:hover {
+  text-decoration-color: var(--meloa-link, var(--meloa-accent));
+}
+
+.milkdown .ProseMirror ul li::marker,
+.milkdown .ProseMirror ol li::marker {
+  color: var(--meloa-heading-accent, var(--meloa-accent));
+  font-weight: 600;
+}
+
+.milkdown .ProseMirror input[type='checkbox'] {
+  accent-color: var(--meloa-accent);
+}
+
+.milkdown .ProseMirror blockquote {
+  border-left: 3px solid var(--meloa-accent);
+  background: var(--meloa-quote-bg, var(--meloa-bg-sidebar));
+  border-radius: 0 9px 9px 0;
+  padding: 10px 16px;
+  margin: 16px 0;
+  color: var(--meloa-text-secondary);
+}
+
+.milkdown .ProseMirror hr {
+  border: none;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--meloa-accent), transparent 65%),
+    transparent
+  );
+  margin: 26px 0;
+}
+
+.milkdown .ProseMirror code {
+  font-family: var(--meloa-font-mono);
+  font-size: 0.88em;
+  color: var(--meloa-code-text);
+  background: var(--meloa-code-bg);
+  border: 1px solid color-mix(in srgb, var(--meloa-accent), transparent 84%);
+  border-radius: 5px;
+  padding: 1.5px 5px;
+}
+
+.milkdown .milkdown-code-block {
+  border-radius: 10px;
+  border: 1px solid var(--meloa-border-subtle);
+  background: var(--meloa-code-bg);
+  overflow: visible;
+}
+
+.milkdown .milkdown-code-block .cm-editor,
+.milkdown .milkdown-code-block .cm-gutters {
+  background: transparent;
+  border: none;
+}
+
+.milkdown .ProseMirror table {
+  border-collapse: collapse;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.milkdown .ProseMirror th {
+  background: var(--meloa-quote-bg, var(--meloa-bg-sidebar));
+  color: var(--meloa-heading-primary, var(--meloa-text-primary));
+  font-weight: 600;
+}
+
+.milkdown .ProseMirror th,
+.milkdown .ProseMirror td {
+  border: 1px solid var(--meloa-border-subtle);
+}

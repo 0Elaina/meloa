@@ -1,11 +1,15 @@
+import type { Extension } from '@codemirror/state';
 import { Crepe } from '@milkdown/crepe';
+import { setCodeMirrorTheme } from '@milkdown/crepe/feature/code-mirror';
 import { postBridgeEvent } from './bridge';
 import { createImageAssetHandlers } from './image_assets';
-import { applyEditorTheme } from './theme';
+import { resetEditorScroll } from './smooth_scroll';
+import { applyEditorTheme, lightCodeMirrorTheme } from './theme';
 import type {
   EditorEditCommand,
   EditorLoadPayload,
   EditorMarkdownSnapshot,
+  EditorThemePayload,
   MeloaEditorGlobalApi,
 } from './types';
 
@@ -17,6 +21,23 @@ export async function mountEditor(
   let currentDocId = '';
   let revision = 0;
   let loadSeq = 0;
+  let isDarkTheme = document.documentElement.dataset.theme === 'dark';
+  let darkCodeMirrorTheme: Extension | null = null;
+
+  function syncCodeMirrorTheme(crepe: Crepe | null): void {
+    if (!crepe) {
+      return;
+    }
+    crepe.editor.action((ctx) => {
+      if (!darkCodeMirrorTheme && ctx.isInjected('CodeMirrorThemeCtx' as never)) {
+        darkCodeMirrorTheme = ctx.get('CodeMirrorThemeCtx' as never) as Extension;
+      }
+      const nextTheme = isDarkTheme
+        ? (darkCodeMirrorTheme ?? [])
+        : lightCodeMirrorTheme;
+      setCodeMirrorTheme(nextTheme)(ctx);
+    });
+  }
 
   async function destroyInstance(
     crepe: Crepe | null,
@@ -98,6 +119,7 @@ export async function mountEditor(
 
       try {
         await nextCrepe.create();
+        syncCodeMirrorTheme(nextCrepe);
       } catch (err) {
         await destroyInstance(nextCrepe, nextHost);
         activeCrepe?.setReadonly(false);
@@ -120,7 +142,7 @@ export async function mountEditor(
       revision = 0;
       delete nextHost.dataset.hidden;
       await destroyInstance(prevCrepe, prevHost);
-      window.scrollTo({ top: 0 });
+      resetEditorScroll();
       return true;
     },
 
@@ -135,7 +157,11 @@ export async function mountEditor(
       };
     },
 
-    applyTheme: applyEditorTheme,
+    applyTheme(payload: EditorThemePayload): void {
+      isDarkTheme = payload.isDark;
+      applyEditorTheme(payload);
+      syncCodeMirrorTheme(activeCrepe);
+    },
 
     setReadonly(readonly: boolean): void {
       activeCrepe?.setReadonly(readonly);

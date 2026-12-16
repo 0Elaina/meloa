@@ -75,7 +75,8 @@ class _EditorWebViewState extends ConsumerState<EditorWebView> {
       initialUrlRequest: URLRequest(url: WebUri.uri(entryUri)),
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
-        transparentBackground: true,
+        transparentBackground: false,
+        scrollMultiplier: 1,
         isInspectable: kDebugMode,
         supportZoom: false,
       ),
@@ -120,9 +121,9 @@ class _WebViewUnavailableView extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             '未检测到系统 WebView2 Runtime, 无法加载编辑器',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: tokens.textSecondary,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: tokens.textSecondary),
           ),
         ],
       ),

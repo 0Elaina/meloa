@@ -32,7 +32,8 @@ final class AppSettingsBounds {
   static const double minWindowHeight = 480.0;
   static const double maxWindowHeight = 4320.0;
 
-  static const double defaultSidebarWidth = 260.0;
+  static const double defaultSidebarWidth = 252.0;
+  static const double defaultRightSidebarWidth = 256.0;
   static const double minSidebarWidth = 180.0;
   static const double maxSidebarWidth = 520.0;
 
@@ -115,6 +116,7 @@ enum AppThemePreference {
 
 /// 应用内置主题配色预设
 enum AppThemePreset {
+  graphite('石墨'),
   iris('靛紫'),
   sakura('樱粉'),
   pine('松青');
@@ -132,7 +134,7 @@ abstract class AppSettings with _$AppSettings {
   const factory AppSettings({
     @Default(AppSettingsBounds.currentSchemaVersion) int schemaVersion,
     @Default(AppThemePreference.system) AppThemePreference themeMode,
-    @Default(AppThemePreset.iris) AppThemePreset themePreset,
+    @Default(AppThemePreset.graphite) AppThemePreset themePreset,
     @Default(AppSettingsBounds.defaultFontSize) double fontSize,
     @Default(AppSettingsBounds.defaultEditorMaxWidth) double editorMaxWidth,
     @Default(true) bool autoSaveEnabled,
@@ -142,7 +144,10 @@ abstract class AppSettings with _$AppSettings {
     @Default(AppSettingsBounds.defaultWindowHeight) double windowHeight,
     @Default(false) bool windowMaximized,
     @Default(AppSettingsBounds.defaultSidebarWidth) double sidebarWidth,
-    @Default(true) bool sidebarVisible,
+    @Default(false) bool sidebarVisible,
+    @Default(AppSettingsBounds.defaultRightSidebarWidth)
+    double rightSidebarWidth,
+    @Default(false) bool rightSidebarVisible,
   }) = _AppSettings;
 
   factory AppSettings.fromJson(Map<String, Object?> json) =>
@@ -184,6 +189,12 @@ abstract class AppSettings with _$AppSettings {
             AppSettingsBounds.maxSidebarWidth,
           )
           .toDouble(),
+      rightSidebarWidth: rightSidebarWidth
+          .clamp(
+            AppSettingsBounds.minSidebarWidth,
+            AppSettingsBounds.maxSidebarWidth,
+          )
+          .toDouble(),
     );
   }
 
@@ -195,6 +206,8 @@ abstract class AppSettings with _$AppSettings {
       windowMaximized: windowMaximized,
       sidebarWidth: sidebarWidth,
       sidebarVisible: sidebarVisible,
+      rightSidebarWidth: rightSidebarWidth,
+      rightSidebarVisible: rightSidebarVisible,
     );
   }
 }

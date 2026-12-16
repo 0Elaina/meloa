@@ -13,6 +13,7 @@ class DesktopTitleBar extends ConsumerStatefulWidget {
   const DesktopTitleBar({
     super.key,
     this.leading,
+    this.leadingAction,
     this.menuBar,
     this.center,
     this.trailing,
@@ -20,10 +21,13 @@ class DesktopTitleBar extends ConsumerStatefulWidget {
     this.showBottomBorder = false,
   });
 
-  static const double height = 38;
+  static const double height = 40;
 
-  /// 左侧品牌或未来侧边栏开关插槽
+  /// 左侧可拖拽品牌插槽
   final Widget? leading;
+
+  /// 左侧紧邻品牌的交互操作插槽 (如左侧栏开关, 位于拖拽区外)
+  final Widget? leadingAction;
 
   /// 原生应用菜单栏插槽 (置于拖拽区外, 避免菜单悬停/点击与窗口拖拽冲突)
   final Widget? menuBar;
@@ -143,10 +147,14 @@ class _DesktopTitleBarState extends ConsumerState<DesktopTitleBar>
             child:
                 widget.leading ??
                 const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  padding: EdgeInsets.fromLTRB(12, 0, 8, 0),
                   child: MeloaBrandMark(size: 16),
                 ),
           ),
+          if (widget.leadingAction != null) ...[
+            widget.leadingAction!,
+            const SizedBox(width: 4),
+          ],
           if (widget.menuBar != null) widget.menuBar!,
           Expanded(
             child: DragToMoveArea(

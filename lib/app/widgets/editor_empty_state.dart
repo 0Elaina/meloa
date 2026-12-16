@@ -9,9 +9,10 @@ import 'package:meloa/app/theme/meloa_motion.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 import 'package:meloa/app/widgets/meloa_brand_mark.dart';
 import 'package:meloa/features/workspace/data/recent_files_repository.dart';
+import 'package:motor/motor.dart';
 import 'package:path/path.dart' as p;
 
-/// 无打开文档时的无边框起始页 (VS Code / Zed 风格: 快捷操作 + 最近打开列表)
+/// 无打开文档时的分层氛围起始页: 主题氛围光底层, 弹簧交互快捷卡片与最近文档列表
 class EditorEmptyState extends ConsumerWidget {
   const EditorEmptyState({
     super.key,
@@ -33,178 +34,219 @@ class EditorEmptyState extends ConsumerWidget {
     final recentAsync = ref.watch(recentFilesProvider);
     final recentList = recentAsync.asData?.value ?? const <RecentFileEntry>[];
 
-    return ColoredBox(
-      color: tokens.canvasBackground,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 580),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    return Stack(
+      children: [
+        Positioned.fill(child: _AmbientBackdrop(tokens: tokens)),
+        Positioned.fill(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 36),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: tokens.surfaceElevated.withValues(
+                                  alpha: 0.9,
+                                ),
+                                borderRadius: MeloaRadius.card,
+                                border: Border.all(color: tokens.glassBorder),
+                                boxShadow: tokens.shadowSubtle,
+                              ),
+                              child: const MeloaBrandMark(size: 26),
+                            ),
+                            const SizedBox(width: 14),
+                            Text(
+                              'Meloa',
+                              style: textTheme.headlineSmall?.copyWith(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.5,
+                                color: tokens.headingPrimary,
+                              ),
+                            ),
+                          ],
+                        )
+                        .animate()
+                        .fadeIn(
+                          duration: MeloaMotion.slow,
+                          curve: MeloaMotion.spring,
+                        )
+                        .slideY(
+                          begin: 0.05,
+                          end: 0,
+                          duration: MeloaMotion.slow,
+                          curve: MeloaMotion.spring,
+                        ),
+                    const SizedBox(height: 28),
+                    LayoutBuilder(
+                          builder: (context, constraints) {
+                            final cards = [
+                              _QuickActionCard(
+                                icon: LucideIcons.filePlus,
+                                label: '新建文档',
+                                shortcut: Platform.isWindows ? 'Ctrl+N' : null,
+                                onTap: onCreateFile,
+                              ),
+                              _QuickActionCard(
+                                icon: LucideIcons.folderOpen,
+                                label: '打开文档',
+                                shortcut: Platform.isWindows ? 'Ctrl+O' : null,
+                                onTap: onOpenFile,
+                              ),
+                              if (onOpenSettings != null)
+                                _QuickActionCard(
+                                  icon: LucideIcons.settings,
+                                  label: '设置',
+                                  shortcut: Platform.isWindows
+                                      ? 'Ctrl+,'
+                                      : null,
+                                  onTap: onOpenSettings,
+                                ),
+                            ];
+
+                            if (constraints.maxWidth < 460) {
+                              return Column(
+                                children: [
+                                  for (var i = 0; i < cards.length; i++) ...[
+                                    if (i > 0) const SizedBox(height: 10),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: cards[i],
+                                    ),
+                                  ],
+                                ],
+                              );
+                            }
+
+                            return Row(
+                              children: [
+                                for (var i = 0; i < cards.length; i++) ...[
+                                  if (i > 0) const SizedBox(width: 12),
+                                  Expanded(child: cards[i]),
+                                ],
+                              ],
+                            );
+                          },
+                        )
+                        .animate(delay: const Duration(milliseconds: 40))
+                        .fadeIn(
+                          duration: MeloaMotion.slow,
+                          curve: MeloaMotion.spring,
+                        )
+                        .slideY(
+                          begin: 0.04,
+                          end: 0,
+                          duration: MeloaMotion.slow,
+                          curve: MeloaMotion.spring,
+                        ),
+                    const SizedBox(height: 26),
+                    Row(
                       children: [
-                        const MeloaBrandMark(size: 34),
-                        const SizedBox(width: 12),
                         Text(
-                          'Meloa',
-                          style: textTheme.headlineSmall?.copyWith(
+                          '最近打开',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: tokens.textMuted,
                             fontWeight: FontWeight.w600,
-                            letterSpacing: -0.4,
                           ),
                         ),
-                      ],
-                    )
-                    .animate()
-                    .fadeIn(
-                      duration: MeloaMotion.normal,
-                      curve: MeloaMotion.emphasized,
-                    )
-                    .slideY(
-                      begin: 0.08,
-                      end: 0,
-                      duration: MeloaMotion.normal,
-                      curve: MeloaMotion.emphasized,
-                    ),
-                const SizedBox(height: 32),
-                _SectionHeader(title: '开始'),
-                const SizedBox(height: 8),
-                Column(
-                      children: [
-                        _StartActionRow(
-                          icon: LucideIcons.filePlus,
-                          label: '新建文档',
-                          shortcut: Platform.isWindows ? 'Ctrl+N' : null,
-                          onTap: onCreateFile,
-                        ),
-                        _StartActionRow(
-                          icon: LucideIcons.folderOpen,
-                          label: '打开文档',
-                          shortcut: Platform.isWindows ? 'Ctrl+O' : null,
-                          onTap: onOpenFile,
-                        ),
-                        if (onOpenSettings != null)
-                          _StartActionRow(
-                            icon: LucideIcons.settings,
-                            label: '设置',
-                            shortcut: Platform.isWindows ? 'Ctrl+,' : null,
-                            onTap: onOpenSettings,
+                        const Spacer(),
+                        if (recentList.isNotEmpty)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              minimumSize: const Size(0, 26),
+                              foregroundColor: tokens.textMuted,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: () => unawaited(
+                              ref
+                                  .read(recentFilesRepositoryProvider)
+                                  .clearAll(),
+                            ),
+                            child: const Text('清空'),
                           ),
                       ],
-                    )
-                    .animate(delay: const Duration(milliseconds: 50))
-                    .fadeIn(
-                      duration: MeloaMotion.normal,
-                      curve: MeloaMotion.emphasized,
-                    )
-                    .slideY(
-                      begin: 0.06,
-                      end: 0,
-                      duration: MeloaMotion.normal,
-                      curve: MeloaMotion.emphasized,
                     ),
-                const SizedBox(height: 28),
-                _SectionHeader(
-                  title: '最近打开',
-                  trailing: recentList.isEmpty
-                      ? null
-                      : TextButton(
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            foregroundColor: tokens.textMuted,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                    const SizedBox(height: 8),
+                    _RecentFilesCard(
+                          items: recentList,
+                          onOpenRecentFile: onOpenRecentFile,
+                          onRemove: (path) => unawaited(
+                            ref
+                                .read(recentFilesRepositoryProvider)
+                                .removeByPath(path),
                           ),
-                          onPressed: () => unawaited(
-                            ref.read(recentFilesRepositoryProvider).clearAll(),
-                          ),
-                          child: const Text('清空'),
+                        )
+                        .animate(delay: const Duration(milliseconds: 80))
+                        .fadeIn(
+                          duration: MeloaMotion.slow,
+                          curve: MeloaMotion.spring,
+                        )
+                        .slideY(
+                          begin: 0.03,
+                          end: 0,
+                          duration: MeloaMotion.slow,
+                          curve: MeloaMotion.spring,
                         ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                _buildRecentList(context, ref, recentList)
-                    .animate(delay: const Duration(milliseconds: 100))
-                    .fadeIn(
-                      duration: MeloaMotion.normal,
-                      curve: MeloaMotion.emphasized,
-                    )
-                    .slideY(
-                      begin: 0.05,
-                      end: 0,
-                      duration: MeloaMotion.normal,
-                      curve: MeloaMotion.emphasized,
-                    ),
-              ],
+              ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AmbientBackdrop extends StatelessWidget {
+  const _AmbientBackdrop({required this.tokens});
+
+  final MeloaThemeTokens tokens;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tokens.canvasBackground,
+        gradient: RadialGradient(
+          center: const Alignment(-0.55, -0.75),
+          radius: 1.15,
+          colors: [
+            tokens.accent.withValues(alpha: isDark ? 0.16 : 0.10),
+            tokens.canvasBackground.withValues(alpha: 0),
+          ],
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0.75, 0.85),
+            radius: 1.05,
+            colors: [
+              tokens.headingAccent.withValues(alpha: isDark ? 0.12 : 0.07),
+              tokens.canvasBackground.withValues(alpha: 0),
+            ],
           ),
         ),
       ),
     );
   }
-
-  Widget _buildRecentList(
-    BuildContext context,
-    WidgetRef ref,
-    List<RecentFileEntry> items,
-  ) {
-    final tokens = context.meloaTokens;
-    if (items.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-        child: Text(
-          '暂无最近打开的文档',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: tokens.textMuted),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        for (final item in items)
-          _RecentFileRow(
-            item: item,
-            onOpen: onOpenRecentFile == null
-                ? null
-                : () => onOpenRecentFile!(item.filePath),
-            onRemove: () => unawaited(
-              ref
-                  .read(recentFilesRepositoryProvider)
-                  .removeByPath(item.filePath),
-            ),
-          ),
-      ],
-    );
-  }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, this.trailing});
-
-  final String title;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.meloaTokens;
-    return Row(
-      children: [
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(color: tokens.textMuted),
-        ),
-        const Spacer(),
-        ?trailing,
-      ],
-    );
-  }
-}
-
-class _StartActionRow extends StatefulWidget {
-  const _StartActionRow({
+class _QuickActionCard extends StatefulWidget {
+  const _QuickActionCard({
     required this.icon,
     required this.label,
     required this.onTap,
@@ -217,16 +259,18 @@ class _StartActionRow extends StatefulWidget {
   final String? shortcut;
 
   @override
-  State<_StartActionRow> createState() => _StartActionRowState();
+  State<_QuickActionCard> createState() => _QuickActionCardState();
 }
 
-class _StartActionRowState extends State<_StartActionRow> {
+class _QuickActionCardState extends State<_QuickActionCard> {
   bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.meloaTokens;
     final enabled = widget.onTap != null;
+    final activeHover = _hovered && enabled;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
@@ -234,57 +278,145 @@ class _StartActionRowState extends State<_StartActionRow> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: MeloaMotion.fast,
-          curve: MeloaMotion.easeOut,
-          margin: const EdgeInsets.only(bottom: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: (_hovered && enabled)
-                ? tokens.surfaceHover
-                : Colors.transparent,
-            borderRadius: MeloaRadius.control,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                widget.icon,
-                size: 16,
-                color: (_hovered && enabled)
-                    ? tokens.accent
-                    : tokens.textSecondary,
+        child: SingleMotionBuilder(
+          value: activeHover ? 1.0 : 0.0,
+          motion: MeloaMotion.interactiveSpring,
+          child: AnimatedContainer(
+            duration: MeloaMotion.fast,
+            curve: MeloaMotion.easeOut,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: activeHover
+                  ? tokens.surfaceElevated
+                  : tokens.surfaceElevated.withValues(
+                      alpha: isDark ? 0.76 : 0.88,
+                    ),
+              borderRadius: MeloaRadius.card,
+              border: Border.all(
+                color: activeHover
+                    ? tokens.accent.withValues(alpha: 0.55)
+                    : tokens.glassBorder,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
+              boxShadow: activeHover ? tokens.shadowSubtle : const [],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: MeloaMotion.fast,
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: activeHover
+                            ? tokens.accentSoft
+                            : tokens.sidebarBackground,
+                        borderRadius: MeloaRadius.control,
+                      ),
+                      child: Icon(
+                        widget.icon,
+                        size: 15,
+                        color: activeHover
+                            ? tokens.accent
+                            : tokens.textSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (widget.shortcut != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.sidebarBackground,
+                          borderRadius: MeloaRadius.chip,
+                          border: Border.all(color: tokens.borderSubtle),
+                        ),
+                        child: Text(
+                          widget.shortcut!,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: tokens.textMuted),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
                   widget.label,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
                     color: enabled ? tokens.textPrimary : tokens.textMuted,
                   ),
                 ),
-              ),
-              if (widget.shortcut != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: tokens.sidebarBackground,
-                    borderRadius: MeloaRadius.chip,
-                    border: Border.all(color: tokens.borderSubtle),
-                  ),
-                  child: Text(
-                    widget.shortcut!,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall?.copyWith(color: tokens.textMuted),
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
+          builder: (_, hoverProgress, child) {
+            return Transform.translate(
+              offset: Offset(0, -2.5 * hoverProgress),
+              child: Transform.scale(
+                scale: 1.0 + 0.01 * hoverProgress,
+                child: child,
+              ),
+            );
+          },
         ),
       ),
+    );
+  }
+}
+
+class _RecentFilesCard extends StatelessWidget {
+  const _RecentFilesCard({
+    required this.items,
+    required this.onOpenRecentFile,
+    required this.onRemove,
+  });
+
+  final List<RecentFileEntry> items;
+  final ValueChanged<String>? onOpenRecentFile;
+  final ValueChanged<String> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.meloaTokens;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surfaceElevated.withValues(alpha: isDark ? 0.74 : 0.86),
+        borderRadius: MeloaRadius.card,
+        border: Border.all(color: tokens.glassBorder),
+      ),
+      child: items.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+              child: Center(
+                child: Text(
+                  '暂无最近打开的文档',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.all(6),
+              child: Column(
+                children: [
+                  for (final item in items)
+                    _RecentFileRow(
+                      item: item,
+                      onOpen: onOpenRecentFile == null
+                          ? null
+                          : () => onOpenRecentFile!(item.filePath),
+                      onRemove: () => onRemove(item.filePath),
+                    ),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -343,14 +475,18 @@ class _RecentFileRowState extends State<_RecentFileRow> {
           duration: MeloaMotion.fast,
           curve: MeloaMotion.easeOut,
           margin: const EdgeInsets.only(bottom: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: _hovered ? tokens.surfaceHover : Colors.transparent,
             borderRadius: MeloaRadius.control,
           ),
           child: Row(
             children: [
-              Icon(LucideIcons.fileText, size: 15, color: tokens.textSecondary),
+              Icon(
+                LucideIcons.fileText,
+                size: 15,
+                color: _hovered ? tokens.accent : tokens.textSecondary,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

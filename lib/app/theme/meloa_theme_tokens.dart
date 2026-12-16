@@ -6,10 +6,12 @@ import 'package:meloa/core/storage/app_settings.dart';
 @immutable
 final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
   const MeloaThemeTokens({
+    required this.chromeBackground,
     required this.canvasBackground,
     required this.sidebarBackground,
     required this.surfaceElevated,
     required this.surfaceGlass,
+    required this.glassBorder,
     required this.surfaceHover,
     required this.surfaceSelected,
     required this.borderSubtle,
@@ -17,6 +19,10 @@ final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
     required this.textPrimary,
     required this.textSecondary,
     required this.textMuted,
+    required this.headingPrimary,
+    required this.headingAccent,
+    required this.linkColor,
+    required this.quoteBackground,
     required this.accent,
     required this.accentSoft,
     required this.secondaryAccent,
@@ -28,10 +34,12 @@ final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
     required this.shadowColor,
   });
 
+  final Color chromeBackground;
   final Color canvasBackground;
   final Color sidebarBackground;
   final Color surfaceElevated;
   final Color surfaceGlass;
+  final Color glassBorder;
   final Color surfaceHover;
   final Color surfaceSelected;
   final Color borderSubtle;
@@ -39,6 +47,10 @@ final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
   final Color textPrimary;
   final Color textSecondary;
   final Color textMuted;
+  final Color headingPrimary;
+  final Color headingAccent;
+  final Color linkColor;
+  final Color quoteBackground;
   final Color accent;
   final Color accentSoft;
   final Color secondaryAccent;
@@ -87,38 +99,56 @@ final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
   /// 导出为 WebView 编辑器可用的 CSS 变量映射
   Map<String, String> toCssVariables() {
     return {
-      '--meloa-bg-canvas': _toCssHex(canvasBackground),
-      '--meloa-bg-sidebar': _toCssHex(sidebarBackground),
-      '--meloa-bg-elevated': _toCssHex(surfaceElevated),
-      '--meloa-bg-hover': _toCssHex(surfaceHover),
-      '--meloa-bg-selected': _toCssHex(surfaceSelected),
-      '--meloa-border-subtle': _toCssHex(borderSubtle),
-      '--meloa-border-strong': _toCssHex(borderStrong),
-      '--meloa-text-primary': _toCssHex(textPrimary),
-      '--meloa-text-secondary': _toCssHex(textSecondary),
-      '--meloa-text-muted': _toCssHex(textMuted),
-      '--meloa-accent': _toCssHex(accent),
-      '--meloa-accent-soft': _toCssHex(accentSoft),
-      '--meloa-accent-secondary': _toCssHex(secondaryAccent),
-      '--meloa-code-bg': _toCssHex(codeBackground),
-      '--meloa-code-text': _toCssHex(codeText),
-      '--meloa-success': _toCssHex(success),
-      '--meloa-warning': _toCssHex(warning),
-      '--meloa-danger': _toCssHex(danger),
+      '--meloa-bg-chrome': _toCssColor(chromeBackground),
+      '--meloa-bg-canvas': _toCssColor(canvasBackground),
+      '--meloa-bg-sidebar': _toCssColor(sidebarBackground),
+      '--meloa-bg-elevated': _toCssColor(surfaceElevated),
+      '--meloa-bg-glass': _toCssColor(surfaceGlass),
+      '--meloa-border-glass': _toCssColor(glassBorder),
+      '--meloa-bg-hover': _toCssColor(surfaceHover),
+      '--meloa-bg-selected': _toCssColor(surfaceSelected),
+      '--meloa-border-subtle': _toCssColor(borderSubtle),
+      '--meloa-border-strong': _toCssColor(borderStrong),
+      '--meloa-text-primary': _toCssColor(textPrimary),
+      '--meloa-text-secondary': _toCssColor(textSecondary),
+      '--meloa-text-muted': _toCssColor(textMuted),
+      '--meloa-heading-primary': _toCssColor(headingPrimary),
+      '--meloa-heading-accent': _toCssColor(headingAccent),
+      '--meloa-link': _toCssColor(linkColor),
+      '--meloa-quote-bg': _toCssColor(quoteBackground),
+      '--meloa-accent': _toCssColor(accent),
+      '--meloa-accent-soft': _toCssColor(accentSoft),
+      '--meloa-accent-secondary': _toCssColor(secondaryAccent),
+      '--meloa-code-bg': _toCssColor(codeBackground),
+      '--meloa-code-text': _toCssColor(codeText),
+      '--meloa-success': _toCssColor(success),
+      '--meloa-warning': _toCssColor(warning),
+      '--meloa-danger': _toCssColor(danger),
     };
   }
 
-  static String _toCssHex(Color color) {
-    final hex = color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2);
+  static String _toCssColor(Color color) {
+    final argb = color.toARGB32();
+    final a = (argb >> 24) & 0xFF;
+    final r = (argb >> 16) & 0xFF;
+    final g = (argb >> 8) & 0xFF;
+    final b = argb & 0xFF;
+    if (a < 255) {
+      final alpha = (a / 255.0).toStringAsFixed(3);
+      return 'rgba($r, $g, $b, $alpha)';
+    }
+    final hex = argb.toRadixString(16).padLeft(8, '0').substring(2);
     return '#$hex';
   }
 
   @override
   MeloaThemeTokens copyWith({
+    Color? chromeBackground,
     Color? canvasBackground,
     Color? sidebarBackground,
     Color? surfaceElevated,
     Color? surfaceGlass,
+    Color? glassBorder,
     Color? surfaceHover,
     Color? surfaceSelected,
     Color? borderSubtle,
@@ -126,6 +156,10 @@ final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
     Color? textPrimary,
     Color? textSecondary,
     Color? textMuted,
+    Color? headingPrimary,
+    Color? headingAccent,
+    Color? linkColor,
+    Color? quoteBackground,
     Color? accent,
     Color? accentSoft,
     Color? secondaryAccent,
@@ -137,10 +171,12 @@ final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
     Color? shadowColor,
   }) {
     return MeloaThemeTokens(
+      chromeBackground: chromeBackground ?? this.chromeBackground,
       canvasBackground: canvasBackground ?? this.canvasBackground,
       sidebarBackground: sidebarBackground ?? this.sidebarBackground,
       surfaceElevated: surfaceElevated ?? this.surfaceElevated,
       surfaceGlass: surfaceGlass ?? this.surfaceGlass,
+      glassBorder: glassBorder ?? this.glassBorder,
       surfaceHover: surfaceHover ?? this.surfaceHover,
       surfaceSelected: surfaceSelected ?? this.surfaceSelected,
       borderSubtle: borderSubtle ?? this.borderSubtle,
@@ -148,6 +184,10 @@ final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       textMuted: textMuted ?? this.textMuted,
+      headingPrimary: headingPrimary ?? this.headingPrimary,
+      headingAccent: headingAccent ?? this.headingAccent,
+      linkColor: linkColor ?? this.linkColor,
+      quoteBackground: quoteBackground ?? this.quoteBackground,
       accent: accent ?? this.accent,
       accentSoft: accentSoft ?? this.accentSoft,
       secondaryAccent: secondaryAccent ?? this.secondaryAccent,
@@ -166,10 +206,24 @@ final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
       return this;
     }
     return MeloaThemeTokens(
-      canvasBackground: Color.lerp(canvasBackground, other.canvasBackground, t)!,
-      sidebarBackground: Color.lerp(sidebarBackground, other.sidebarBackground, t)!,
+      chromeBackground: Color.lerp(
+        chromeBackground,
+        other.chromeBackground,
+        t,
+      )!,
+      canvasBackground: Color.lerp(
+        canvasBackground,
+        other.canvasBackground,
+        t,
+      )!,
+      sidebarBackground: Color.lerp(
+        sidebarBackground,
+        other.sidebarBackground,
+        t,
+      )!,
       surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t)!,
       surfaceGlass: Color.lerp(surfaceGlass, other.surfaceGlass, t)!,
+      glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
       surfaceHover: Color.lerp(surfaceHover, other.surfaceHover, t)!,
       surfaceSelected: Color.lerp(surfaceSelected, other.surfaceSelected, t)!,
       borderSubtle: Color.lerp(borderSubtle, other.borderSubtle, t)!,
@@ -177,6 +231,10 @@ final class MeloaThemeTokens extends ThemeExtension<MeloaThemeTokens> {
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      headingPrimary: Color.lerp(headingPrimary, other.headingPrimary, t)!,
+      headingAccent: Color.lerp(headingAccent, other.headingAccent, t)!,
+      linkColor: Color.lerp(linkColor, other.linkColor, t)!,
+      quoteBackground: Color.lerp(quoteBackground, other.quoteBackground, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
       accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
       secondaryAccent: Color.lerp(secondaryAccent, other.secondaryAccent, t)!,

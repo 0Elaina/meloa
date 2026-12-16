@@ -11,6 +11,9 @@ function resolveShortcutAction(event: KeyboardEvent): ShortcutAction | null {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) {
     return null;
   }
+  if (event.code === 'Backslash') {
+    return event.shiftKey ? 'toggleRightSidebar' : 'toggleLeftSidebar';
+  }
   const key = event.key.toLowerCase();
   if (key === '+' || (key === '=' && !event.shiftKey)) {
     return 'zoomIn';
@@ -48,6 +51,9 @@ export function registerEditorBridge(api: MeloaEditorGlobalApi): void {
 
 export function bindEditorDomGuards(): void {
   window.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented) {
+      return;
+    }
     const action = resolveShortcutAction(event);
     if (!action) {
       return;

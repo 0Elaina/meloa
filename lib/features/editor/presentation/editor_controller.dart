@@ -97,10 +97,7 @@ class EditorController extends _$EditorController {
           !previousState.hasExternalConflict &&
           ref.read(settingsControllerProvider).autoSaveEnabled &&
           await hasUnsavedChanges()) {
-        final flushed = await _drainSave(
-          showFeedback: false,
-          forceOverwrite: false,
-        );
+        final flushed = await _drainSave(forceOverwrite: false);
         if (!flushed) {
           return false;
         }
@@ -216,23 +213,14 @@ class EditorController extends _$EditorController {
   }
 
   /// 串行将最新正文落盘: 写盘期间若有新版本修改则追加补写, 确保返回 true 时最新内容已落盘
-  Future<bool> saveNow({
-    bool showFeedback = false,
-    bool forceOverwrite = false,
-  }) async {
+  Future<bool> saveNow({bool forceOverwrite = false}) async {
     if (_isOpening) {
       return false;
     }
-    return _drainSave(
-      showFeedback: showFeedback,
-      forceOverwrite: forceOverwrite,
-    );
+    return _drainSave(forceOverwrite: forceOverwrite);
   }
 
-  Future<bool> _drainSave({
-    required bool showFeedback,
-    required bool forceOverwrite,
-  }) async {
+  Future<bool> _drainSave({required bool forceOverwrite}) async {
     final targetPath = state.filePath;
     if (targetPath == null) {
       return true;
@@ -252,9 +240,6 @@ class EditorController extends _$EditorController {
 
       final dirty = forceOverwrite || await hasUnsavedChanges();
       if (!dirty) {
-        if (showFeedback && pass == 0) {
-          AppNotifier.showInfo('文档已是最新');
-        }
         return true;
       }
 
@@ -262,7 +247,6 @@ class EditorController extends _$EditorController {
       currentSave =
           _performSave(
             targetPath: targetPath,
-            showFeedback: showFeedback,
             forceOverwrite: forceOverwrite,
           ).whenComplete(() {
             if (identical(_inFlightSave, currentSave)) {
@@ -317,7 +301,6 @@ class EditorController extends _$EditorController {
 
   Future<bool> _performSave({
     required String targetPath,
-    required bool showFeedback,
     required bool forceOverwrite,
   }) async {
     _autoSaveTimer?.cancel();
@@ -369,9 +352,6 @@ class EditorController extends _$EditorController {
 
       if (stillDirty && ref.read(settingsControllerProvider).autoSaveEnabled) {
         _scheduleAutoSave();
-      }
-      if (showFeedback && !stillDirty) {
-        AppNotifier.showSuccess('已保存 ${state.fileName}');
       }
       return true;
     } catch (error, stackTrace) {
