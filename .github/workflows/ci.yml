@@ -40,38 +40,56 @@ jobs:
           channel: stable
           cache: true
 
+      - name: 缓存 Pub 依赖
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
+
       - name: 获取 Flutter 依赖
         run: flutter pub get
 
       - name: 运行 Dart 代码生成
-        run: dart run build_runner build --delete-conflicting-outputs
+        run: dart run build_runner build
 
       - name: 运行 Flutter 静态分析
         run: flutter analyze
+
+      - name: 归档前端产物与生成代码供构建任务复用
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: prebuilt-assets
+          retention-days: 1
+          path: |
+            assets/editor/
+            lib/**/*.g.dart
+            lib/**/*.freezed.dart
 
   build-windows:
     name: Windows Release 构建校验
     needs: check
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
+    env:
+      CL: /MP
+      PUB_CACHE: ${{ runner.temp }}\pub-cache
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
+      - name: 排除构建目录的实时安全扫描以加速 NTFS 读写
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "${{ env.PUB_CACHE }}", "${{ runner.temp }}"
+
+      - name: 复用 check 阶段生成的前端产物与 Dart 代码
+        uses: actions/download-artifact@v4
         with:
-          version: 11
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web_editor/pnpm-lock.yaml
-
-      - name: 安装 web_editor 依赖
-        run: pnpm --dir web_editor install --frozen-lockfile
-
-      - name: 构建 web_editor 离线产物
-        run: pnpm --dir web_editor build
+          name: prebuilt-assets
+          path: .
 
       - uses: subosito/flutter-action@v2
         with:
@@ -79,11 +97,27 @@ jobs:
           channel: stable
           cache: true
 
+      - name: 缓存 Pub 依赖
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PUB_CACHE }}
+          key: windows-pub-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            windows-pub-
+
+      - name: 缓存 Windows NuGet 与原生 Hook 产物
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.USERPROFILE }}\.nuget\packages
+            build/windows/x64/packages
+            .dart_tool/hooks_runner
+          key: windows-native-${{ hashFiles('pubspec.lock', 'windows/CMakeLists.txt') }}
+          restore-keys: |
+            windows-native-
+
       - name: 获取 Flutter 依赖
         run: flutter pub get
-
-      - name: 运行 Dart 代码生成
-        run: dart run build_runner build --delete-conflicting-outputs
 
       - name: 编译 Windows Release
         run: flutter build windows --release
@@ -98,26 +132,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 复用 check 阶段生成的前端产物与 Dart 代码
+        uses: actions/download-artifact@v4
+        with:
+          name: prebuilt-assets
+          path: .
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: web_editor/pnpm-lock.yaml
-
-      - name: 安装 web_editor 依赖
-        run: pnpm --dir web_editor install --frozen-lockfile
-
-      - name: 构建 web_editor 离线产物
-        run: pnpm --dir web_editor build
+      - uses: gradle/actions/setup-gradle@v4
 
       - uses: subosito/flutter-action@v2
         with:
@@ -125,11 +151,18 @@ jobs:
           channel: stable
           cache: true
 
+      - name: 缓存 Pub 与原生 Hook 产物
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            .dart_tool/hooks_runner
+          key: android-pub-hooks-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            android-pub-hooks-
+
       - name: 获取 Flutter 依赖
         run: flutter pub get
-
-      - name: 运行 Dart 代码生成
-        run: dart run build_runner build --delete-conflicting-outputs
 
       - name: 编译 Android APK Release
         run: flutter build apk --release
