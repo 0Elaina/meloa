@@ -16,4 +16,16 @@ final class EditorBridgeConstants {
 
 /// 供 JS 侧拦截快捷键后上报给 Flutter 的动作标识
 @JsonEnum()
-enum EditorShortcutAction { save }
+enum EditorShortcutAction {
+  save,
+  newFile,
+  openFile,
+  closeDocument,
+  openSettings,
+  zoomIn,
+  zoomOut,
+  zoomReset,
+}
+
+/// Flutter 菜单栏派发给前端编辑器的标准编辑命令
+enum EditorEditCommand { undo, redo, cut, copy, selectAll }

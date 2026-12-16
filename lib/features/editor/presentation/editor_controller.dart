@@ -10,8 +10,8 @@ import 'package:meloa/core/logging/app_logger.dart';
 import 'package:meloa/core/server/local_asset_server.dart';
 import 'package:meloa/core/storage/settings_store.dart';
 import 'package:meloa/features/editor/data/editor_bridge.dart';
-import 'package:meloa/features/editor/domain/editor_constants.dart';
 import 'package:meloa/features/editor/domain/editor_models.dart';
+import 'package:meloa/features/workspace/data/recent_files_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -27,6 +27,7 @@ class EditorController extends _$EditorController {
   Timer? _autoSaveTimer;
   Future<bool>? _inFlightSave;
   bool _isOpening = false;
+  bool _autoSavePaused = false;
   int _savedRevision = 0;
   DateTime? _diskModifiedAt;
 
@@ -133,6 +134,9 @@ class EditorController extends _$EditorController {
       _savedRevision = 0;
       _diskModifiedAt = diskMtime;
       state = EditorDocumentState(filePath: normalizedPath);
+      unawaited(
+        ref.read(recentFilesRepositoryProvider).recordOpened(normalizedPath),
+      );
       return true;
     } catch (error, stackTrace) {
       ref
@@ -165,6 +169,27 @@ class EditorController extends _$EditorController {
       return Future.value(false);
     }
     return openFile(currentPath, forceReload: true);
+  }
+
+  /// 临时暂停自动保存定时器 (用于放弃修改确认弹窗期间防止后台落盘)
+  void pauseAutoSave() {
+    _autoSavePaused = true;
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = null;
+  }
+
+  /// 恢复自动保存定时器 (若文档仍脏且开启自动保存则重新排期)
+  void resumeAutoSave() {
+    _autoSavePaused = false;
+    if (!ref.mounted ||
+        !state.hasDocument ||
+        !state.isDirty ||
+        state.hasExternalConflict) {
+      return;
+    }
+    if (ref.read(settingsControllerProvider).autoSaveEnabled) {
+      _scheduleAutoSave();
+    }
   }
 
   /// 结合前端实时版本号判断是否存在未落盘修改, 避免异步事件未到达时误判
@@ -384,14 +409,9 @@ class EditorController extends _$EditorController {
             !state.hasExternalConflict) {
           _scheduleAutoSave();
         }
-      case EditorShortcutEvent(:final action):
-        if (action == EditorShortcutAction.save) {
-          if (state.hasExternalConflict) {
-            AppNotifier.showWarning('文件已被外部修改, 请在顶部冲突栏选择重新加载或覆盖保存');
-            return;
-          }
-          unawaited(saveNow(showFeedback: true));
-        }
+      case EditorShortcutEvent():
+        // 全局快捷键统一由宿主页面结合上下文分发, 避免与菜单/弹窗动作重复触发
+        break;
       case EditorOpenExternalLinkEvent(:final url):
         unawaited(Clipboard.setData(ClipboardData(text: url)));
         AppNotifier.showInfo('已复制外链地址: $url');
@@ -403,6 +423,9 @@ class EditorController extends _$EditorController {
 
   void _scheduleAutoSave() {
     _autoSaveTimer?.cancel();
+    if (_autoSavePaused) {
+      return;
+    }
     final settings = ref.read(settingsControllerProvider);
     if (!settings.autoSaveEnabled) {
       return;
@@ -411,6 +434,7 @@ class EditorController extends _$EditorController {
       Duration(milliseconds: settings.autoSaveDelayMs),
       () {
         if (!ref.mounted ||
+            _autoSavePaused ||
             !ref.read(settingsControllerProvider).autoSaveEnabled) {
           return;
         }

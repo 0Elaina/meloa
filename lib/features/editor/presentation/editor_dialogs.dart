@@ -3,6 +3,35 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 import 'package:meloa/core/fs/fs_models.dart';
 
+/// 存在未保存修改时执行菜单重新加载前的二次确认弹窗
+Future<bool> showReloadConfirmDialog(
+  BuildContext context, {
+  required String fileName,
+}) async {
+  final tokens = context.meloaTokens;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('放弃未保存的修改?'),
+        content: Text('重新加载将用磁盘版本覆盖 "$fileName" 中尚未保存的更改, 是否继续?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: tokens.danger),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('放弃并重新加载'),
+          ),
+        ],
+      );
+    },
+  );
+  return confirmed == true;
+}
+
 /// 存在未保存修改时的用户确认结果
 enum UnsavedChangesDecision { save, discard, cancel }
 

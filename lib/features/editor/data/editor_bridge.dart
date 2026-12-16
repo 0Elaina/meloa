@@ -91,6 +91,17 @@ final class EditorBridge {
     );
   }
 
+  /// 向前端编辑器派发标准编辑命令 (撤销, 重做, 剪切, 复制, 全选)
+  Future<void> execCommand(EditorEditCommand command) async {
+    if (!_isReady || _controller == null) {
+      return;
+    }
+    await _controller!.evaluateJavascript(
+      source:
+          'window.${EditorBridgeConstants.jsBridgeGlobal}?.execCommand(${jsonEncode(command.name)});',
+    );
+  }
+
   /// 将输入焦点切入前端编辑器画布
   Future<void> focus() async {
     if (!_isReady || _controller == null) {

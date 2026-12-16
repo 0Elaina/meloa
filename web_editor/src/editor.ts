@@ -3,6 +3,7 @@ import { postBridgeEvent } from './bridge';
 import { createImageAssetHandlers } from './image_assets';
 import { applyEditorTheme } from './theme';
 import type {
+  EditorEditCommand,
   EditorLoadPayload,
   EditorMarkdownSnapshot,
   MeloaEditorGlobalApi,
@@ -138,6 +139,24 @@ export async function mountEditor(
 
     setReadonly(readonly: boolean): void {
       activeCrepe?.setReadonly(readonly);
+    },
+
+    execCommand(command: EditorEditCommand): void {
+      if (!activeCrepe || !activeHost) {
+        return;
+      }
+      activeHost.querySelector<HTMLElement>('.ProseMirror')?.focus();
+      if (command === 'undo' || command === 'redo') {
+        const key = command === 'undo' ? 'Undo' : 'Redo';
+        activeCrepe.editor.action((ctx) => {
+          const manager = ctx.get('commands' as never) as
+            | { call?: (cmdKey: string) => boolean }
+            | undefined;
+          manager?.call?.(key);
+        });
+        return;
+      }
+      document.execCommand(command);
     },
 
     focus(): void {

@@ -11,6 +11,7 @@ import 'package:meloa/core/storage/settings_store.dart';
 import 'package:meloa/features/editor/domain/editor_constants.dart';
 import 'package:meloa/features/editor/presentation/editor_controller.dart';
 import 'package:meloa/features/editor/presentation/editor_dialogs.dart';
+import 'package:meloa/features/workspace/data/recent_files_repository.dart';
 import 'package:path/path.dart' as p;
 
 /// 承接需要界面交互的文档打开, 新建, 保存冲突与关闭确认流程
@@ -47,6 +48,39 @@ final class EditorFileActions {
     }
 
     await controller.saveNow(showFeedback: true);
+  }
+
+  /// 普通菜单触发的重新加载: 保存中禁止触发, 确认弹窗期间暂停自动保存防止后台写盘
+  static Future<void> reloadCurrentDocument(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final editorState = ref.read(editorControllerProvider);
+    if (!editorState.hasDocument ||
+        editorState.isLoading ||
+        editorState.isSaving) {
+      return;
+    }
+
+    final controller = ref.read(editorControllerProvider.notifier);
+    controller.pauseAutoSave();
+    try {
+      if (await controller.hasUnsavedChanges()) {
+        if (!context.mounted) {
+          return;
+        }
+        final confirmed = await showReloadConfirmDialog(
+          context,
+          fileName: editorState.fileName,
+        );
+        if (!confirmed) {
+          return;
+        }
+      }
+      await controller.reloadFromDisk();
+    } finally {
+      controller.resumeAutoSave();
+    }
   }
 
   /// 校验能否安全离开当前文档: 结合前端实时版本判断脏态并处理外部冲突
@@ -134,6 +168,24 @@ final class EditorFileActions {
       return;
     }
     await ref.read(editorControllerProvider.notifier).openFile(selectedPath);
+  }
+
+  /// 打开最近列表中的文档, 文件已丢失时自动清理失效记录并提示
+  static Future<void> openRecentFile(
+    BuildContext context,
+    WidgetRef ref,
+    String filePath,
+  ) async {
+    final exists = await ref.read(fileSystemAdapterProvider).exists(filePath);
+    if (!exists) {
+      await ref.read(recentFilesRepositoryProvider).removeByPath(filePath);
+      AppNotifier.showWarning('文件不存在, 已从最近列表移除');
+      return;
+    }
+    if (!context.mounted || !await confirmCanLeaveDocument(context, ref)) {
+      return;
+    }
+    await ref.read(editorControllerProvider.notifier).openFile(filePath);
   }
 
   static Future<void> _openOnAndroid(

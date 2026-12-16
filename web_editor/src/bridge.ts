@@ -1,7 +1,42 @@
-import type { EditorBridgeEvent, MeloaEditorGlobalApi } from './types';
+import type {
+  EditorBridgeEvent,
+  MeloaEditorGlobalApi,
+  ShortcutAction,
+} from './types';
 
 const HANDLER_NAME = 'meloaEditor';
 const EXTERNAL_LINK_RE = /^(https?:|mailto:)/i;
+
+function resolveShortcutAction(event: KeyboardEvent): ShortcutAction | null {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+    return null;
+  }
+  const key = event.key.toLowerCase();
+  if (key === '+' || (key === '=' && !event.shiftKey)) {
+    return 'zoomIn';
+  }
+  if (event.shiftKey) {
+    return null;
+  }
+  switch (key) {
+    case 's':
+      return 'save';
+    case 'n':
+      return 'newFile';
+    case 'o':
+      return 'openFile';
+    case 'w':
+      return 'closeDocument';
+    case ',':
+      return 'openSettings';
+    case '-':
+      return 'zoomOut';
+    case '0':
+      return 'zoomReset';
+    default:
+      return null;
+  }
+}
 
 export function postBridgeEvent(event: EditorBridgeEvent): void {
   void window.flutter_inappwebview?.callHandler(HANDLER_NAME, event);
@@ -13,15 +48,12 @@ export function registerEditorBridge(api: MeloaEditorGlobalApi): void {
 
 export function bindEditorDomGuards(): void {
   window.addEventListener('keydown', (event) => {
-    const isSaveShortcut =
-      (event.ctrlKey || event.metaKey) &&
-      !event.altKey &&
-      event.key.toLowerCase() === 's';
-    if (!isSaveShortcut) {
+    const action = resolveShortcutAction(event);
+    if (!action) {
       return;
     }
     event.preventDefault();
-    postBridgeEvent({ type: 'shortcut', action: 'save' });
+    postBridgeEvent({ type: 'shortcut', action });
   });
 
   document.addEventListener('click', (event) => {

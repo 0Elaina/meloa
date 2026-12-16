@@ -1,4 +1,14 @@
-export type ShortcutAction = 'save';
+export type ShortcutAction =
+  | 'save'
+  | 'newFile'
+  | 'openFile'
+  | 'closeDocument'
+  | 'openSettings'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'zoomReset';
+
+export type EditorEditCommand = 'undo' | 'redo' | 'cut' | 'copy' | 'selectAll';
 
 export interface EditorLoadPayload {
   docId: string;
@@ -31,6 +41,7 @@ export interface MeloaEditorGlobalApi {
   getMarkdown: () => EditorMarkdownSnapshot;
   applyTheme: (payload: EditorThemePayload) => void;
   setReadonly: (readonly: boolean) => void;
+  execCommand: (command: EditorEditCommand) => void;
   focus: () => void;
 }
 
