@@ -82,6 +82,7 @@ final class LocalAssetServer {
   static Future<LocalAssetServer> start({
     required AppLogger logger,
     String imageAssetsDir = AssetServerKeys.defaultAssetsDir,
+    String? allowedLocalRootDir,
   }) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final token = ServerTokenUtils.generateHex(
@@ -92,7 +93,10 @@ final class LocalAssetServer {
       token: token,
       logger: logger,
       editorHandler: const BundledEditorAssetHandler(),
-      imageHandler: LocalImageAssetHandler(imageAssetsDir: imageAssetsDir),
+      imageHandler: LocalImageAssetHandler(
+        imageAssetsDir: imageAssetsDir,
+        allowedRootDir: allowedLocalRootDir,
+      ),
     );
     instance._subscription = server.listen(
       instance._handleRequest,

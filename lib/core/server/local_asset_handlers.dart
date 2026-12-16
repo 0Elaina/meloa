@@ -61,10 +61,18 @@ final class BundledEditorAssetHandler {
 
 /// 处理当前文档关联的本地图片读取与粘贴上传请求
 final class LocalImageAssetHandler {
-  LocalImageAssetHandler({required String imageAssetsDir})
-    : _imageAssetsDir = _normalizeDirName(imageAssetsDir);
+  LocalImageAssetHandler({
+    required String imageAssetsDir,
+    String? allowedRootDir,
+  }) : _imageAssetsDir = _normalizeDirName(imageAssetsDir),
+       _allowedRootDir = allowedRootDir == null
+           ? null
+           : p.canonicalize(allowedRootDir);
+
+  static final RegExp _windowsLocalDrivePattern = RegExp(r'^[A-Za-z]:\\');
 
   String _imageAssetsDir;
+  final String? _allowedRootDir;
   LocalAssetReader? _customReader;
   LocalAssetWriter? _customWriter;
 
@@ -94,7 +102,11 @@ final class LocalImageAssetHandler {
       }
     }
 
-    final resolvedPath = _resolveLocalImagePath(docPath: docPath, rawSrc: src);
+    final resolvedPath = _resolveLocalImagePath(
+      docPath: docPath,
+      rawSrc: src,
+      allowedRootDir: _allowedRootDir,
+    );
     if (resolvedPath == null || !_isAllowedImagePath(resolvedPath)) {
       await _sendStatus(request.response, HttpStatus.forbidden);
       return;
@@ -186,37 +198,61 @@ final class LocalImageAssetHandler {
   static String? _resolveLocalImagePath({
     required String docPath,
     required String rawSrc,
+    String? allowedRootDir,
   }) {
     final trimmed = rawSrc.trim();
     if (trimmed.isEmpty) {
       return null;
     }
 
+    String resolved;
     final parsedUri = Uri.tryParse(trimmed);
     if (parsedUri != null && parsedUri.scheme.toLowerCase() == 'file') {
+      // 拒绝带远程主机名的 file://host/... UNC 形式 URI
+      if (parsedUri.host.isNotEmpty) {
+        return null;
+      }
       try {
         final cleanUri = parsedUri.hasQuery || parsedUri.hasFragment
-            ? Uri(
-                scheme: 'file',
-                host: parsedUri.host,
-                pathSegments: parsedUri.pathSegments,
-              )
+            ? Uri(scheme: 'file', pathSegments: parsedUri.pathSegments)
             : parsedUri;
-        return p.canonicalize(cleanUri.toFilePath(windows: Platform.isWindows));
+        resolved = p.canonicalize(
+          cleanUri.toFilePath(windows: Platform.isWindows),
+        );
       } on UnsupportedError {
         return null;
       } on ArgumentError {
         return null;
       }
+    } else if (parsedUri != null && parsedUri.scheme.length > 1) {
+      return null;
+    } else {
+      final decodedSrc = _tryDecodeComponent(trimmed);
+      final baseDir = p.canonicalize(p.dirname(docPath));
+      resolved = p.canonicalize(p.join(baseDir, decodedSrc));
     }
 
-    if (parsedUri != null && parsedUri.scheme.length > 1) {
+    if (!_isSafeLocalDiskPath(resolved, allowedRootDir: allowedRootDir)) {
       return null;
     }
+    return resolved;
+  }
 
-    final decodedSrc = _tryDecodeComponent(trimmed);
-    final baseDir = p.canonicalize(p.dirname(docPath));
-    return p.canonicalize(p.join(baseDir, decodedSrc));
+  static bool _isSafeLocalDiskPath(
+    String resolvedPath, {
+    String? allowedRootDir,
+  }) {
+    if (Platform.isWindows) {
+      // 拒绝 Windows UNC 网络共享 (\\server\share) 与设备命名空间 (\\?\ / \\.\)
+      if (resolvedPath.startsWith(r'\\') ||
+          !_windowsLocalDrivePattern.hasMatch(resolvedPath)) {
+        return false;
+      }
+    }
+    if (allowedRootDir != null && !p.isWithin(allowedRootDir, resolvedPath)) {
+      return false;
+    }
+    return true;
   }
 
   static String _tryDecodeComponent(String raw) {
