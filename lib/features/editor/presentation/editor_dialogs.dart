@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
+import 'package:meloa/core/fs/fs_models.dart';
 
 /// 存在未保存修改时的用户确认结果
 enum UnsavedChangesDecision { save, discard, cancel }
@@ -92,6 +94,96 @@ Future<String?> showNewFileNameDialog(BuildContext context) {
   return showDialog<String>(
     context: context,
     builder: (_) => const _NewFileNameDialog(),
+  );
+}
+
+/// Android 端打开文档底部列表的选择结果
+sealed class AndroidOpenPickerResult {
+  const AndroidOpenPickerResult();
+}
+
+final class AndroidOpenWorkspaceFile extends AndroidOpenPickerResult {
+  const AndroidOpenWorkspaceFile(this.filePath);
+
+  final String filePath;
+}
+
+final class AndroidImportExternalFile extends AndroidOpenPickerResult {
+  const AndroidImportExternalFile();
+}
+
+/// Android 端展示应用私有工作区已有文档列表, 同时提供外部文件导入入口
+Future<AndroidOpenPickerResult?> showAndroidWorkspaceOpenSheet(
+  BuildContext context, {
+  required List<FsEntry> files,
+}) {
+  final tokens = context.meloaTokens;
+  return showModalBottomSheet<AndroidOpenPickerResult>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) {
+      return SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '应用工作区文档',
+                      style: Theme.of(sheetContext).textTheme.titleMedium,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(
+                      sheetContext,
+                    ).pop(const AndroidImportExternalFile()),
+                    icon: const Icon(LucideIcons.folderOpen, size: 16),
+                    label: const Text('从设备导入'),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: tokens.borderSubtle),
+            if (files.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(28),
+                child: Text(
+                  '工作区暂无文档, 可新建或从设备导入',
+                  style: Theme.of(
+                    sheetContext,
+                  ).textTheme.bodyMedium?.copyWith(color: tokens.textMuted),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: files.length,
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 1, color: tokens.borderSubtle),
+                  itemBuilder: (_, index) {
+                    final entry = files[index];
+                    return ListTile(
+                      leading: Icon(
+                        LucideIcons.fileText,
+                        size: 18,
+                        color: tokens.textSecondary,
+                      ),
+                      title: Text(entry.name, overflow: TextOverflow.ellipsis),
+                      onTap: () => Navigator.of(
+                        sheetContext,
+                      ).pop(AndroidOpenWorkspaceFile(entry.path)),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      );
+    },
   );
 }
 

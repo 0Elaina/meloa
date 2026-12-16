@@ -109,11 +109,16 @@ final class EditorFileActions {
     };
   }
 
-  /// 调用系统文件选择器打开本地 Markdown 文档 (Android 外部文件显式导入私有工作区)
+  /// 打开本地 Markdown 文档 (Android 优先展示私有工作区列表并提供外部导入入口)
   static Future<void> pickAndOpenFile(
     BuildContext context,
     WidgetRef ref,
   ) async {
+    if (Platform.isAndroid) {
+      await _openOnAndroid(context, ref);
+      return;
+    }
+
     final picked = await FilePicker.pickFile(
       dialogTitle: '打开 Markdown 文档',
       initialDirectory: _resolveInitialDirectory(ref),
@@ -127,22 +132,59 @@ final class EditorFileActions {
     if (!await confirmCanLeaveDocument(context, ref)) {
       return;
     }
+    await ref.read(editorControllerProvider.notifier).openFile(selectedPath);
+  }
 
-    if (Platform.isAndroid) {
-      final importedPath = await _importToPrivateWorkspace(
-        ref,
-        sourcePath: selectedPath,
-        preferredName: picked?.name,
-      );
-      if (importedPath != null) {
-        await ref
-            .read(editorControllerProvider.notifier)
-            .openFile(importedPath);
-      }
+  static Future<void> _openOnAndroid(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final workspaceDir = ref.read(appPathsProvider).defaultWorkspaceDir.path;
+    final entries = await ref
+        .read(fileSystemAdapterProvider)
+        .listDirectory(
+          workspaceDir,
+          customAssetsDir: ref.read(settingsControllerProvider).imageAssetsDir,
+        );
+    if (!context.mounted) {
+      return;
+    }
+    final files = entries.where((entry) => entry.isFile).toList();
+    final choice = await showAndroidWorkspaceOpenSheet(context, files: files);
+    if (choice == null || !context.mounted) {
       return;
     }
 
-    await ref.read(editorControllerProvider.notifier).openFile(selectedPath);
+    switch (choice) {
+      case AndroidOpenWorkspaceFile(:final filePath):
+        if (!await confirmCanLeaveDocument(context, ref)) {
+          return;
+        }
+        await ref.read(editorControllerProvider.notifier).openFile(filePath);
+      case AndroidImportExternalFile():
+        final picked = await FilePicker.pickFile(
+          dialogTitle: '导入 Markdown 文档',
+          type: FileType.custom,
+          allowedExtensions: _markdownPickerExtensions,
+        );
+        final selectedPath = picked?.path;
+        if (selectedPath == null || selectedPath.isEmpty || !context.mounted) {
+          return;
+        }
+        if (!await confirmCanLeaveDocument(context, ref)) {
+          return;
+        }
+        final importedPath = await _importToPrivateWorkspace(
+          ref,
+          sourcePath: selectedPath,
+          preferredName: picked?.name,
+        );
+        if (importedPath != null) {
+          await ref
+              .read(editorControllerProvider.notifier)
+              .openFile(importedPath);
+        }
+    }
   }
 
   /// 先绑定真实磁盘路径再新建并打开 Markdown 文档
