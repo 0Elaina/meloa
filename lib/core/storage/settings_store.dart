@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:meloa/core/feedback/app_notifier.dart';
 import 'package:meloa/core/logging/app_logger.dart';
 import 'package:meloa/core/paths/app_paths.dart';
 import 'package:meloa/core/server/local_asset_server.dart';
@@ -97,23 +98,30 @@ SettingsStore settingsStore(Ref ref) {
 /// 在启动阶段通过 `ProviderScope.overrides` 注入已加载的首帧 [AppSettings]
 @Riverpod(keepAlive: true)
 AppSettings initialAppSettings(Ref ref) {
-  throw UnimplementedError('initialAppSettings 必须在启动阶段通过 ProviderScope overrides 注入');
+  throw UnimplementedError(
+    'initialAppSettings 必须在启动阶段通过 ProviderScope overrides 注入',
+  );
 }
 
 /// 全局响应式偏好配置控制器
 @Riverpod(keepAlive: true)
 class SettingsController extends _$SettingsController {
+  bool _hasUnpersistedChanges = false;
+
   @override
   AppSettings build() {
+    _hasUnpersistedChanges = false;
     return ref.watch(initialAppSettingsProvider);
   }
 
-  /// 更新偏好状态并异步原子持久化到 `settings.json`, 同时联动依赖配置的运行时服务
-  Future<void> update(AppSettings Function(AppSettings current) transform) async {
+  /// 更新偏好状态并异步原子持久化到 `settings.json`, 返回是否落盘成功
+  Future<bool> update(
+    AppSettings Function(AppSettings current) transform,
+  ) async {
     final previous = state;
     final next = transform(previous).sanitized();
-    if (next == previous) {
-      return;
+    if (next == previous && !_hasUnpersistedChanges) {
+      return true;
     }
     state = next;
     if (next.imageAssetsDir != previous.imageAssetsDir) {
@@ -123,12 +131,17 @@ class SettingsController extends _$SettingsController {
     }
     try {
       await ref.read(settingsStoreProvider).save(next);
+      if (state == next) {
+        _hasUnpersistedChanges = false;
+      }
+      return true;
     } catch (error, stackTrace) {
-      ref.read(appLoggerProvider).error(
-        '保存 settings.json 失败',
-        error: error,
-        stackTrace: stackTrace,
-      );
+      _hasUnpersistedChanges = true;
+      ref
+          .read(appLoggerProvider)
+          .error('保存 settings.json 失败', error: error, stackTrace: stackTrace);
+      AppNotifier.showError('保存设置失败, 当前修改仅本次会话有效');
+      return false;
     }
   }
 }

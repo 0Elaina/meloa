@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meloa/core/error/app_exception.dart';
 import 'package:meloa/core/feedback/app_notifier.dart';
 import 'package:meloa/core/fs/file_system_adapter.dart';
@@ -38,6 +39,22 @@ class EditorController extends _$EditorController {
     _unregisterBackgroundFlush = ref
         .read(appLifecycleCoordinatorProvider)
         .registerBackgroundFlushHook(_flushBeforeBackground);
+    ref.listen(
+      settingsControllerProvider.select(
+        (s) => (s.autoSaveEnabled, s.autoSaveDelayMs),
+      ),
+      (_, next) {
+        final (enabled, _) = next;
+        if (!enabled) {
+          _autoSaveTimer?.cancel();
+          _autoSaveTimer = null;
+          return;
+        }
+        if (state.hasDocument && state.isDirty && !state.hasExternalConflict) {
+          _scheduleAutoSave();
+        }
+      },
+    );
 
     ref.onDispose(() {
       _autoSaveTimer?.cancel();
@@ -386,10 +403,19 @@ class EditorController extends _$EditorController {
 
   void _scheduleAutoSave() {
     _autoSaveTimer?.cancel();
-    final delayMs = ref.read(settingsControllerProvider).autoSaveDelayMs;
+    final settings = ref.read(settingsControllerProvider);
+    if (!settings.autoSaveEnabled) {
+      return;
+    }
     _autoSaveTimer = Timer(
-      Duration(milliseconds: delayMs),
-      () => unawaited(saveNow()),
+      Duration(milliseconds: settings.autoSaveDelayMs),
+      () {
+        if (!ref.mounted ||
+            !ref.read(settingsControllerProvider).autoSaveEnabled) {
+          return;
+        }
+        unawaited(saveNow());
+      },
     );
   }
 }

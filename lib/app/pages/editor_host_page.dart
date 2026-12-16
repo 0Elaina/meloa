@@ -8,12 +8,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 import 'package:meloa/app/widgets/desktop_title_bar.dart';
 import 'package:meloa/app/widgets/editor_empty_state.dart';
-import 'package:meloa/app/widgets/theme_menu_button.dart';
 import 'package:meloa/core/lifecycle/app_lifecycle_coordinator.dart';
 import 'package:meloa/features/editor/domain/editor_models.dart';
 import 'package:meloa/features/editor/presentation/editor_controller.dart';
 import 'package:meloa/features/editor/presentation/editor_file_actions.dart';
 import 'package:meloa/features/editor/presentation/editor_webview.dart';
+import 'package:meloa/features/settings/presentation/settings_entry.dart';
 
 /// 空态起步的单文档编辑器宿主页面, 首次打开文档后懒挂载并常驻复用唯一 WebView
 class EditorHostPage extends ConsumerStatefulWidget {
@@ -77,6 +77,10 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     unawaited(EditorFileActions.closeCurrentDocument(context, ref));
   }
 
+  void _openSettings() {
+    unawaited(showMeloaSettings(context));
+  }
+
   @override
   Widget build(BuildContext context) {
     final editorState = ref.watch(editorControllerProvider);
@@ -91,6 +95,8 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true):
             _saveFile,
+        const SingleActivator(LogicalKeyboardKey.comma, control: true):
+            _openSettings,
       },
       child: Focus(
         autofocus: true,
@@ -187,7 +193,11 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
             tooltip: '保存 (Ctrl+S)',
             onPressed: (busy || editorState.isSaving) ? null : _saveFile,
           ),
-        const ThemeMenuButton(),
+        _ToolbarIconButton(
+          icon: LucideIcons.settings,
+          tooltip: '设置 (Ctrl+,)',
+          onPressed: _openSettings,
+        ),
         const SizedBox(width: 4),
       ],
     );
@@ -228,7 +238,11 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
             icon: const Icon(LucideIcons.save, size: 18),
             onPressed: (busy || editorState.isSaving) ? null : _saveFile,
           ),
-        const ThemeMenuButton(),
+        IconButton(
+          tooltip: '设置',
+          icon: const Icon(LucideIcons.settings, size: 18),
+          onPressed: _openSettings,
+        ),
       ],
     );
   }
