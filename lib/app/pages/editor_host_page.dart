@@ -130,9 +130,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
       unawaited(ref.read(editorControllerProvider.notifier).reloadFromDisk());
 
   void _overwriteFile() => unawaited(
-    ref
-        .read(editorControllerProvider.notifier)
-        .saveNow(showFeedback: true, forceOverwrite: true),
+    ref.read(editorControllerProvider.notifier).saveNow(forceOverwrite: true),
   );
 
   void _closeFile() =>

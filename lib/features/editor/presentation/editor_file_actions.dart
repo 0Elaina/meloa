@@ -40,14 +40,14 @@ final class EditorFileActions {
         case ExternalConflictDecision.reload:
           await controller.reloadFromDisk();
         case ExternalConflictDecision.overwrite:
-          await controller.saveNow(showFeedback: true, forceOverwrite: true);
+          await controller.saveNow(forceOverwrite: true);
         case ExternalConflictDecision.cancel:
           return;
       }
       return;
     }
 
-    await controller.saveNow(showFeedback: true);
+    await controller.saveNow();
   }
 
   /// 普通菜单触发的重新加载: 保存中禁止触发, 确认弹窗期间暂停自动保存防止后台写盘
