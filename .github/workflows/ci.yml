@@ -75,15 +75,8 @@ jobs:
     runs-on: windows-latest
     env:
       CL: /MP
-      PUB_CACHE: ${{ runner.temp }}\pub-cache
     steps:
       - uses: actions/checkout@v4
-
-      - name: 排除构建目录的实时安全扫描以加速 NTFS 读写
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "${{ env.PUB_CACHE }}", "${{ runner.temp }}"
 
       - name: 复用 check 阶段生成的前端产物与 Dart 代码
         uses: actions/download-artifact@v4
@@ -100,7 +93,7 @@ jobs:
       - name: 缓存 Pub 依赖
         uses: actions/cache@v4
         with:
-          path: ${{ env.PUB_CACHE }}
+          path: ~/AppData/Local/Pub/Cache
           key: windows-pub-${{ hashFiles('pubspec.lock') }}
           restore-keys: |
             windows-pub-
@@ -109,7 +102,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ env.USERPROFILE }}\.nuget\packages
+            ~/.nuget/packages
             build/windows/x64/packages
             .dart_tool/hooks_runner
           key: windows-native-${{ hashFiles('pubspec.lock', 'windows/CMakeLists.txt') }}
