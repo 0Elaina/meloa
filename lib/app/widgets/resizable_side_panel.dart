@@ -3,7 +3,7 @@ import 'package:meloa/app/theme/meloa_motion.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 import 'package:meloa/app/widgets/sidebar_toggle_button.dart';
 
-/// 平滑折叠与拖拽调宽的通用侧栏容器, 拖拽期间零帧延迟, 松手后交由外部持久化
+/// 平滑折叠与拖拽调宽的通用侧栏容器, 收起结束后卸载子树避免焦点泄漏与无障碍树异常
 class ResizableSidePanel extends StatefulWidget {
   const ResizableSidePanel({
     super.key,
@@ -31,6 +31,21 @@ class ResizableSidePanel extends StatefulWidget {
 class _ResizableSidePanelState extends State<ResizableSidePanel> {
   double? _dragWidth;
   bool _sashHovered = false;
+  late bool _keepMounted;
+
+  @override
+  void initState() {
+    super.initState();
+    _keepMounted = widget.visible;
+  }
+
+  @override
+  void didUpdateWidget(covariant ResizableSidePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible && !_keepMounted) {
+      _keepMounted = true;
+    }
+  }
 
   double get _effectiveWidth =>
       (_dragWidth ?? widget.width).clamp(widget.minWidth, widget.maxWidth);
@@ -106,22 +121,39 @@ class _ResizableSidePanelState extends State<ResizableSidePanel> {
       duration: isDragging ? Duration.zero : MeloaMotion.normal,
       curve: MeloaMotion.spring,
       width: targetWidth,
-      child: ClipRect(
-        child: OverflowBox(
-          alignment: widget.side == SidePanelSide.left
-              ? Alignment.centerRight
-              : Alignment.centerLeft,
-          minWidth: _effectiveWidth,
-          maxWidth: _effectiveWidth,
-          child: Row(
-            children: [
-              if (widget.side == SidePanelSide.right) sash,
-              Expanded(child: widget.child),
-              if (widget.side == SidePanelSide.left) sash,
-            ],
-          ),
-        ),
-      ),
+      onEnd: () {
+        if (!widget.visible && _keepMounted && mounted) {
+          setState(() => _keepMounted = false);
+        }
+      },
+      child: _keepMounted
+          ? IgnorePointer(
+              ignoring: !widget.visible,
+              child: ExcludeSemantics(
+                excluding: !widget.visible,
+                child: FocusScope(
+                  canRequestFocus: widget.visible,
+                  skipTraversal: !widget.visible,
+                  child: ClipRect(
+                    child: OverflowBox(
+                      alignment: widget.side == SidePanelSide.left
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      minWidth: _effectiveWidth,
+                      maxWidth: _effectiveWidth,
+                      child: Row(
+                        children: [
+                          if (widget.side == SidePanelSide.right) sash,
+                          Expanded(child: widget.child),
+                          if (widget.side == SidePanelSide.left) sash,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
     );
   }
 }

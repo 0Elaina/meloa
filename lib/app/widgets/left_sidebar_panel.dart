@@ -224,39 +224,39 @@ class _SidebarRecentItemState extends State<_SidebarRecentItem> {
     final tokens = context.meloaTokens;
     final parentName = p.basename(p.dirname(widget.item.filePath));
 
-    return Tooltip(
-      message: widget.item.filePath,
-      waitDuration: const Duration(milliseconds: 500),
-      child: MouseRegion(
-        cursor: widget.onTap != null
-            ? SystemMouseCursors.click
-            : SystemMouseCursors.basic,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: MeloaMotion.fast,
-            curve: MeloaMotion.easeOut,
-            margin: const EdgeInsets.only(bottom: 2),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-            decoration: BoxDecoration(
-              color: widget.selected
-                  ? tokens.accentSoft
-                  : _hovered
-                  ? tokens.surfaceHover
-                  : Colors.transparent,
-              borderRadius: MeloaRadius.control,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.fileText,
-                  size: 14,
-                  color: widget.selected ? tokens.accent : tokens.textSecondary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
+    return MouseRegion(
+      cursor: widget.onTap != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: MeloaMotion.fast,
+          curve: MeloaMotion.easeOut,
+          margin: const EdgeInsets.only(bottom: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? tokens.accentSoft
+                : _hovered
+                ? tokens.surfaceHover
+                : Colors.transparent,
+            borderRadius: MeloaRadius.control,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.fileText,
+                size: 14,
+                color: widget.selected ? tokens.accent : tokens.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Tooltip(
+                  message: widget.item.filePath,
+                  waitDuration: const Duration(milliseconds: 500),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -282,24 +282,20 @@ class _SidebarRecentItemState extends State<_SidebarRecentItem> {
                     ],
                   ),
                 ),
-                if (_hovered)
-                  IconButton(
-                    tooltip: '移除记录',
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints(
-                      minWidth: 22,
-                      minHeight: 22,
-                    ),
-                    padding: EdgeInsets.zero,
-                    icon: Icon(
-                      LucideIcons.x,
-                      size: 12,
-                      color: tokens.textMuted,
-                    ),
-                    onPressed: widget.onRemove,
+              ),
+              if (_hovered)
+                IconButton(
+                  tooltip: '移除记录',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 22,
+                    minHeight: 22,
                   ),
-              ],
-            ),
+                  padding: EdgeInsets.zero,
+                  icon: Icon(LucideIcons.x, size: 12, color: tokens.textMuted),
+                  onPressed: widget.onRemove,
+                ),
+            ],
           ),
         ),
       ),
