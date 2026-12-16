@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 import 'package:meloa/core/storage/app_settings.dart';
 
-/// 三套内置主题预设的浅/深色色板数据表
+/// 四套内置主题预设的浅/深色色板数据表 (默认石墨与品牌图标同色系)
 final class MeloaThemePalettes {
   const MeloaThemePalettes._();
 
@@ -13,17 +13,70 @@ final class MeloaThemePalettes {
   ) {
     final isDark = brightness == Brightness.dark;
     return switch (preset) {
+      AppThemePreset.graphite => isDark ? graphiteDark : graphiteLight,
       AppThemePreset.iris => isDark ? irisDark : irisLight,
       AppThemePreset.sakura => isDark ? sakuraDark : sakuraLight,
       AppThemePreset.pine => isDark ? pineDark : pineLight,
     };
   }
 
+  static const MeloaThemeTokens graphiteLight = MeloaThemeTokens(
+    chromeBackground: Color(0xFFECEEF2),
+    canvasBackground: Color(0xFFFFFFFF),
+    sidebarBackground: Color(0xFFF3F4F7),
+    surfaceElevated: Color(0xFFFFFFFF),
+    surfaceGlass: Color(0xD8FFFFFF),
+    glassBorder: Color(0x2214171F),
+    surfaceHover: Color(0xFFE5E8EE),
+    surfaceSelected: Color(0xFFDCE7FB),
+    borderSubtle: Color(0xFFE3E6EC),
+    borderStrong: Color(0xFFCBD1DC),
+    textPrimary: Color(0xFF14171F),
+    textSecondary: Color(0xFF4E5666),
+    textMuted: Color(0xFF818A9B),
+    accent: Color(0xFF2563EB),
+    accentSoft: Color(0xFFE8F0FE),
+    secondaryAccent: Color(0xFF475569),
+    codeBackground: Color(0xFFF1F4F8),
+    codeText: Color(0xFF1D4ED8),
+    success: Color(0xFF10B981),
+    warning: Color(0xFFD97706),
+    danger: Color(0xFFE5484D),
+    shadowColor: Color(0xFF0F172A),
+  );
+
+  static const MeloaThemeTokens graphiteDark = MeloaThemeTokens(
+    chromeBackground: Color(0xFF0B0D11),
+    canvasBackground: Color(0xFF15181F),
+    sidebarBackground: Color(0xFF101319),
+    surfaceElevated: Color(0xFF1C202A),
+    surfaceGlass: Color(0xCC1A1E28),
+    glassBorder: Color(0x24FFFFFF),
+    surfaceHover: Color(0xFF242936),
+    surfaceSelected: Color(0xFF26334A),
+    borderSubtle: Color(0xFF232834),
+    borderStrong: Color(0xFF353D4F),
+    textPrimary: Color(0xFFF1F3F7),
+    textSecondary: Color(0xFFA0A8B8),
+    textMuted: Color(0xFF697285),
+    accent: Color(0xFF60A5FA),
+    accentSoft: Color(0xFF1B2B44),
+    secondaryAccent: Color(0xFF94A3B8),
+    codeBackground: Color(0xFF1D222D),
+    codeText: Color(0xFF93C5FD),
+    success: Color(0xFF34D399),
+    warning: Color(0xFFFBBF24),
+    danger: Color(0xFFF87171),
+    shadowColor: Color(0xFF000000),
+  );
+
   static const MeloaThemeTokens irisLight = MeloaThemeTokens(
+    chromeBackground: Color(0xFFECE9F5),
     canvasBackground: Color(0xFFFCFBF9),
     sidebarBackground: Color(0xFFF3F1F8),
     surfaceElevated: Color(0xFFFFFFFF),
-    surfaceGlass: Color(0xCCFFFFFF),
+    surfaceGlass: Color(0xD8FFFFFF),
+    glassBorder: Color(0x241E1B2E),
     surfaceHover: Color(0xFFEAE6F5),
     surfaceSelected: Color(0xFFDFD8F8),
     borderSubtle: Color(0xFFE5E0F0),
@@ -43,10 +96,12 @@ final class MeloaThemePalettes {
   );
 
   static const MeloaThemeTokens irisDark = MeloaThemeTokens(
-    canvasBackground: Color(0xFF14131D),
+    chromeBackground: Color(0xFF0B0A12),
+    canvasBackground: Color(0xFF151320),
     sidebarBackground: Color(0xFF0F0E17),
     surfaceElevated: Color(0xFF1D1B2A),
-    surfaceGlass: Color(0xCC1D1B2A),
+    surfaceGlass: Color(0xCC1C1A29),
+    glassBorder: Color(0x24FFFFFF),
     surfaceHover: Color(0xFF252236),
     surfaceSelected: Color(0xFF312B4A),
     borderSubtle: Color(0xFF29253C),
@@ -66,10 +121,12 @@ final class MeloaThemePalettes {
   );
 
   static const MeloaThemeTokens sakuraLight = MeloaThemeTokens(
+    chromeBackground: Color(0xFFF5EAEF),
     canvasBackground: Color(0xFFFFFDFB),
     sidebarBackground: Color(0xFFFAF2F5),
     surfaceElevated: Color(0xFFFFFFFF),
-    surfaceGlass: Color(0xCCFFFFFF),
+    surfaceGlass: Color(0xD8FFFFFF),
+    glassBorder: Color(0x242A1E24),
     surfaceHover: Color(0xFFF5E6EC),
     surfaceSelected: Color(0xFFF3D8E3),
     borderSubtle: Color(0xFFEEDDE4),
@@ -89,10 +146,12 @@ final class MeloaThemePalettes {
   );
 
   static const MeloaThemeTokens sakuraDark = MeloaThemeTokens(
-    canvasBackground: Color(0xFF1A1418),
+    chromeBackground: Color(0xFF0F0B0E),
+    canvasBackground: Color(0xFF1B1419),
     sidebarBackground: Color(0xFF130F12),
     surfaceElevated: Color(0xFF241C21),
-    surfaceGlass: Color(0xCC241C21),
+    surfaceGlass: Color(0xCC231B20),
+    glassBorder: Color(0x24FFFFFF),
     surfaceHover: Color(0xFF2E232A),
     surfaceSelected: Color(0xFF3E2B36),
     borderSubtle: Color(0xFF33262E),
@@ -112,10 +171,12 @@ final class MeloaThemePalettes {
   );
 
   static const MeloaThemeTokens pineLight = MeloaThemeTokens(
+    chromeBackground: Color(0xFFE6EEE8),
     canvasBackground: Color(0xFFFAFBF9),
     sidebarBackground: Color(0xFFEFF4F0),
     surfaceElevated: Color(0xFFFFFFFF),
-    surfaceGlass: Color(0xCCFFFFFF),
+    surfaceGlass: Color(0xD8FFFFFF),
+    glassBorder: Color(0x241B2620),
     surfaceHover: Color(0xFFE3ECE6),
     surfaceSelected: Color(0xFFD3E4D9),
     borderSubtle: Color(0xFFDCE6DF),
@@ -135,10 +196,12 @@ final class MeloaThemePalettes {
   );
 
   static const MeloaThemeTokens pineDark = MeloaThemeTokens(
-    canvasBackground: Color(0xFF121916),
+    chromeBackground: Color(0xFF090E0C),
+    canvasBackground: Color(0xFF131B17),
     sidebarBackground: Color(0xFF0D1310),
     surfaceElevated: Color(0xFF1A241F),
-    surfaceGlass: Color(0xCC1A241F),
+    surfaceGlass: Color(0xCC19231E),
+    glassBorder: Color(0x24FFFFFF),
     surfaceHover: Color(0xFF222F28),
     surfaceSelected: Color(0xFF2B3E34),
     borderSubtle: Color(0xFF24322B),
