@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -10,9 +9,10 @@ import 'package:meloa/app/theme/meloa_motion.dart';
 import 'package:meloa/app/theme/meloa_theme_tokens.dart';
 import 'package:meloa/app/widgets/meloa_brand_mark.dart';
 import 'package:meloa/features/workspace/data/recent_files_repository.dart';
+import 'package:motor/motor.dart';
 import 'package:path/path.dart' as p;
 
-/// 无打开文档时的分层氛围起始页: 柔和氛围光底层, 毛玻璃快捷卡片与最近文档列表
+/// 无打开文档时的分层氛围起始页: 主题氛围光底层, 弹簧交互快捷卡片与最近文档列表
 class EditorEmptyState extends ConsumerWidget {
   const EditorEmptyState({
     super.key,
@@ -53,7 +53,9 @@ class EditorEmptyState extends ConsumerWidget {
                               height: 44,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: tokens.surfaceGlass,
+                                color: tokens.surfaceElevated.withValues(
+                                  alpha: 0.9,
+                                ),
                                 borderRadius: MeloaRadius.card,
                                 border: Border.all(color: tokens.glassBorder),
                                 boxShadow: tokens.shadowSubtle,
@@ -67,19 +69,20 @@ class EditorEmptyState extends ConsumerWidget {
                                 fontSize: 22,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: -0.5,
+                                color: tokens.headingPrimary,
                               ),
                             ),
                           ],
                         )
                         .animate()
                         .fadeIn(
-                          duration: MeloaMotion.normal,
+                          duration: MeloaMotion.slow,
                           curve: MeloaMotion.spring,
                         )
                         .slideY(
-                          begin: 0.08,
+                          begin: 0.05,
                           end: 0,
-                          duration: MeloaMotion.normal,
+                          duration: MeloaMotion.slow,
                           curve: MeloaMotion.spring,
                         ),
                     const SizedBox(height: 28),
@@ -133,15 +136,15 @@ class EditorEmptyState extends ConsumerWidget {
                             );
                           },
                         )
-                        .animate(delay: const Duration(milliseconds: 55))
+                        .animate(delay: const Duration(milliseconds: 40))
                         .fadeIn(
-                          duration: MeloaMotion.normal,
+                          duration: MeloaMotion.slow,
                           curve: MeloaMotion.spring,
                         )
                         .slideY(
-                          begin: 0.06,
+                          begin: 0.04,
                           end: 0,
-                          duration: MeloaMotion.normal,
+                          duration: MeloaMotion.slow,
                           curve: MeloaMotion.spring,
                         ),
                     const SizedBox(height: 26),
@@ -175,7 +178,7 @@ class EditorEmptyState extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    _RecentFilesGlassCard(
+                    _RecentFilesCard(
                           items: recentList,
                           onOpenRecentFile: onOpenRecentFile,
                           onRemove: (path) => unawaited(
@@ -184,15 +187,15 @@ class EditorEmptyState extends ConsumerWidget {
                                 .removeByPath(path),
                           ),
                         )
-                        .animate(delay: const Duration(milliseconds: 110))
+                        .animate(delay: const Duration(milliseconds: 80))
                         .fadeIn(
-                          duration: MeloaMotion.normal,
+                          duration: MeloaMotion.slow,
                           curve: MeloaMotion.spring,
                         )
                         .slideY(
-                          begin: 0.05,
+                          begin: 0.03,
                           end: 0,
-                          duration: MeloaMotion.normal,
+                          duration: MeloaMotion.slow,
                           curve: MeloaMotion.spring,
                         ),
                   ],
@@ -221,7 +224,7 @@ class _AmbientBackdrop extends StatelessWidget {
           center: const Alignment(-0.55, -0.75),
           radius: 1.15,
           colors: [
-            tokens.accent.withValues(alpha: isDark ? 0.11 : 0.065),
+            tokens.accent.withValues(alpha: isDark ? 0.16 : 0.10),
             tokens.canvasBackground.withValues(alpha: 0),
           ],
         ),
@@ -232,7 +235,7 @@ class _AmbientBackdrop extends StatelessWidget {
             center: const Alignment(0.75, 0.85),
             radius: 1.05,
             colors: [
-              tokens.secondaryAccent.withValues(alpha: isDark ? 0.08 : 0.045),
+              tokens.headingAccent.withValues(alpha: isDark ? 0.12 : 0.07),
               tokens.canvasBackground.withValues(alpha: 0),
             ],
           ),
@@ -267,6 +270,7 @@ class _QuickActionCardState extends State<_QuickActionCard> {
     final tokens = context.meloaTokens;
     final enabled = widget.onTap != null;
     final activeHover = _hovered && enabled;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return MouseRegion(
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
@@ -274,97 +278,98 @@ class _QuickActionCardState extends State<_QuickActionCard> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: MeloaMotion.fast,
-          curve: MeloaMotion.spring,
-          transform: Matrix4.translationValues(0, activeHover ? -2 : 0, 0),
-          decoration: BoxDecoration(
-            borderRadius: MeloaRadius.card,
-            boxShadow: activeHover ? tokens.shadowSubtle : const [],
-          ),
-          child: ClipRRect(
-            borderRadius: MeloaRadius.card,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: AnimatedContainer(
-                duration: MeloaMotion.fast,
-                curve: MeloaMotion.easeOut,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: activeHover
-                      ? tokens.surfaceElevated.withValues(alpha: 0.92)
-                      : tokens.surfaceGlass,
-                  borderRadius: MeloaRadius.card,
-                  border: Border.all(
-                    color: activeHover
-                        ? tokens.accent.withValues(alpha: 0.5)
-                        : tokens.glassBorder,
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        AnimatedContainer(
-                          duration: MeloaMotion.fast,
-                          width: 30,
-                          height: 30,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: activeHover
-                                ? tokens.accentSoft
-                                : tokens.sidebarBackground,
-                            borderRadius: MeloaRadius.control,
-                          ),
-                          child: Icon(
-                            widget.icon,
-                            size: 15,
-                            color: activeHover
-                                ? tokens.accent
-                                : tokens.textSecondary,
-                          ),
-                        ),
-                        const Spacer(),
-                        if (widget.shortcut != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: tokens.sidebarBackground,
-                              borderRadius: MeloaRadius.chip,
-                              border: Border.all(color: tokens.borderSubtle),
-                            ),
-                            child: Text(
-                              widget.shortcut!,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(color: tokens.textMuted),
-                            ),
-                          ),
-                      ],
+        child: SingleMotionBuilder(
+          value: activeHover ? 1.0 : 0.0,
+          motion: MeloaMotion.interactiveSpring,
+          child: AnimatedContainer(
+            duration: MeloaMotion.fast,
+            curve: MeloaMotion.easeOut,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: activeHover
+                  ? tokens.surfaceElevated
+                  : tokens.surfaceElevated.withValues(
+                      alpha: isDark ? 0.76 : 0.88,
                     ),
-                    const SizedBox(height: 14),
-                    Text(
-                      widget.label,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: enabled ? tokens.textPrimary : tokens.textMuted,
+              borderRadius: MeloaRadius.card,
+              border: Border.all(
+                color: activeHover
+                    ? tokens.accent.withValues(alpha: 0.55)
+                    : tokens.glassBorder,
+              ),
+              boxShadow: activeHover ? tokens.shadowSubtle : const [],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: MeloaMotion.fast,
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: activeHover
+                            ? tokens.accentSoft
+                            : tokens.sidebarBackground,
+                        borderRadius: MeloaRadius.control,
+                      ),
+                      child: Icon(
+                        widget.icon,
+                        size: 15,
+                        color: activeHover
+                            ? tokens.accent
+                            : tokens.textSecondary,
                       ),
                     ),
+                    const Spacer(),
+                    if (widget.shortcut != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: tokens.sidebarBackground,
+                          borderRadius: MeloaRadius.chip,
+                          border: Border.all(color: tokens.borderSubtle),
+                        ),
+                        child: Text(
+                          widget.shortcut!,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: tokens.textMuted),
+                        ),
+                      ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 14),
+                Text(
+                  widget.label,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: enabled ? tokens.textPrimary : tokens.textMuted,
+                  ),
+                ),
+              ],
             ),
           ),
+          builder: (_, hoverProgress, child) {
+            return Transform.translate(
+              offset: Offset(0, -2.5 * hoverProgress),
+              child: Transform.scale(
+                scale: 1.0 + 0.01 * hoverProgress,
+                child: child,
+              ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
-class _RecentFilesGlassCard extends StatelessWidget {
-  const _RecentFilesGlassCard({
+class _RecentFilesCard extends StatelessWidget {
+  const _RecentFilesCard({
     required this.items,
     required this.onOpenRecentFile,
     required this.onRemove,
@@ -377,49 +382,41 @@ class _RecentFilesGlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.meloaTokens;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return ClipRRect(
-      borderRadius: MeloaRadius.card,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          decoration: BoxDecoration(
-            color: tokens.surfaceGlass,
-            borderRadius: MeloaRadius.card,
-            border: Border.all(color: tokens.glassBorder),
-          ),
-          child: items.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 22,
-                  ),
-                  child: Center(
-                    child: Text(
-                      '暂无最近打开的文档',
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: tokens.textMuted),
-                    ),
-                  ),
-                )
-              : Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Column(
-                    children: [
-                      for (final item in items)
-                        _RecentFileRow(
-                          item: item,
-                          onOpen: onOpenRecentFile == null
-                              ? null
-                              : () => onOpenRecentFile!(item.filePath),
-                          onRemove: () => onRemove(item.filePath),
-                        ),
-                    ],
-                  ),
-                ),
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.surfaceElevated.withValues(alpha: isDark ? 0.74 : 0.86),
+        borderRadius: MeloaRadius.card,
+        border: Border.all(color: tokens.glassBorder),
       ),
+      child: items.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
+              child: Center(
+                child: Text(
+                  '暂无最近打开的文档',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: tokens.textMuted),
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.all(6),
+              child: Column(
+                children: [
+                  for (final item in items)
+                    _RecentFileRow(
+                      item: item,
+                      onOpen: onOpenRecentFile == null
+                          ? null
+                          : () => onOpenRecentFile!(item.filePath),
+                      onRemove: () => onRemove(item.filePath),
+                    ),
+                ],
+              ),
+            ),
     );
   }
 }

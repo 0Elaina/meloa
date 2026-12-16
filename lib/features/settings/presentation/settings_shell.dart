@@ -7,6 +7,7 @@ import 'package:meloa/features/settings/presentation/sections/appearance_section
 import 'package:meloa/features/settings/presentation/sections/data_about_section.dart';
 import 'package:meloa/features/settings/presentation/sections/editor_section.dart';
 import 'package:meloa/features/settings/presentation/sections/storage_section.dart';
+import 'package:motor/motor.dart';
 
 /// 通用设置中心的一级功能分组 (后续快捷键, 工作区, 导出等模块可按序扩展)
 enum SettingsCategory {
@@ -64,7 +65,7 @@ class _SettingsShellState extends State<SettingsShell> {
 
   Widget _buildAnimatedContent({required EdgeInsets padding}) {
     return AnimatedSwitcher(
-      duration: MeloaMotion.fast,
+      duration: MeloaMotion.normal,
       switchInCurve: MeloaMotion.spring,
       switchOutCurve: MeloaMotion.easeIn,
       transitionBuilder: (child, animation) {
@@ -72,7 +73,7 @@ class _SettingsShellState extends State<SettingsShell> {
           opacity: animation,
           child: SlideTransition(
             position: Tween<Offset>(
-              begin: const Offset(0, 0.018),
+              begin: const Offset(0, 0.015),
               end: Offset.zero,
             ).animate(animation),
             child: child,
@@ -249,15 +250,17 @@ class _NavTileState extends State<_NavTile> {
             ),
             child: Row(
               children: [
-                AnimatedContainer(
-                  duration: MeloaMotion.fast,
-                  curve: MeloaMotion.spring,
-                  width: 3,
-                  height: widget.selected ? 14 : 0,
-                  margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(
-                    color: tokens.accent,
-                    borderRadius: BorderRadius.circular(2),
+                SingleMotionBuilder(
+                  value: widget.selected ? 14.0 : 0.0,
+                  motion: MeloaMotion.interactiveSpring,
+                  builder: (_, indicatorHeight, _) => Container(
+                    width: 3,
+                    height: indicatorHeight.clamp(0.0, 16.0),
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: tokens.accent,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
                 Icon(
