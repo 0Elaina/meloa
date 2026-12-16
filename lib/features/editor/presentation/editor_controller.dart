@@ -63,35 +63,43 @@ class EditorController extends _$EditorController {
       return true;
     }
 
-    if (!forceReload &&
-        state.hasDocument &&
-        !state.hasExternalConflict &&
-        ref.read(settingsControllerProvider).autoSaveEnabled &&
-        await hasUnsavedChanges()) {
-      final flushed = await saveNow();
-      if (!flushed) {
-        return false;
-      }
-    }
-
     _isOpening = true;
     _autoSaveTimer?.cancel();
     final previousState = state;
-    state = state.copyWith(isLoading: true, errorMessage: null);
+    final bridge = ref.read(editorBridgeProvider);
+    var shouldUnfreeze = previousState.hasDocument;
 
     try {
+      if (previousState.hasDocument) {
+        await bridge.setReadonly(true);
+      }
+
+      if (!forceReload &&
+          previousState.hasDocument &&
+          !previousState.hasExternalConflict &&
+          ref.read(settingsControllerProvider).autoSaveEnabled &&
+          await hasUnsavedChanges()) {
+        final flushed = await _drainSave(
+          showFeedback: false,
+          forceOverwrite: false,
+        );
+        if (!flushed) {
+          return false;
+        }
+      }
+
+      state = state.copyWith(isLoading: true, errorMessage: null);
+
       final fs = ref.read(fileSystemAdapterProvider);
       final markdown = await fs.readText(normalizedPath);
       final diskMtime = await fs.lastModified(normalizedPath);
-      final loaded = await ref
-          .read(editorBridgeProvider)
-          .loadDocument(
-            EditorLoadPayload(
-              docId: normalizedPath,
-              markdown: markdown,
-              assetServerBaseUrl: ref.read(localAssetServerProvider).baseUrl,
-            ),
-          );
+      final loaded = await bridge.loadDocument(
+        EditorLoadPayload(
+          docId: normalizedPath,
+          markdown: markdown,
+          assetServerBaseUrl: ref.read(localAssetServerProvider).baseUrl,
+        ),
+      );
       if (!ref.mounted) {
         return false;
       }
@@ -104,6 +112,7 @@ class EditorController extends _$EditorController {
         return false;
       }
 
+      shouldUnfreeze = false;
       _savedRevision = 0;
       _diskModifiedAt = diskMtime;
       state = EditorDocumentState(filePath: normalizedPath);
@@ -125,6 +134,9 @@ class EditorController extends _$EditorController {
       AppNotifier.showException(error);
       return false;
     } finally {
+      if (shouldUnfreeze && ref.mounted) {
+        await bridge.setReadonly(false);
+      }
       _isOpening = false;
     }
   }
@@ -169,6 +181,16 @@ class EditorController extends _$EditorController {
     if (_isOpening) {
       return false;
     }
+    return _drainSave(
+      showFeedback: showFeedback,
+      forceOverwrite: forceOverwrite,
+    );
+  }
+
+  Future<bool> _drainSave({
+    required bool showFeedback,
+    required bool forceOverwrite,
+  }) async {
     final targetPath = state.filePath;
     if (targetPath == null) {
       return true;

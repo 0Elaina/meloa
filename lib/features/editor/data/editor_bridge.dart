@@ -80,6 +80,17 @@ final class EditorBridge {
     await _invokeJs('applyTheme', payload.toJson());
   }
 
+  /// 切换前端编辑器只读冻结态 (用于切文档加载期间防止旧文档继续输入)
+  Future<void> setReadonly(bool readonly) async {
+    if (!_isReady || _controller == null) {
+      return;
+    }
+    await _controller!.evaluateJavascript(
+      source:
+          'window.${EditorBridgeConstants.jsBridgeGlobal}?.setReadonly($readonly);',
+    );
+  }
+
   /// 将输入焦点切入前端编辑器画布
   Future<void> focus() async {
     if (!_isReady || _controller == null) {

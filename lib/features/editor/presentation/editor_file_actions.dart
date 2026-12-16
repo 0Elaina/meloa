@@ -169,7 +169,9 @@ final class EditorFileActions {
         return;
       }
       final targetPath = savedUri.toFilePath(windows: true);
-      await ref.read(editorControllerProvider.notifier).openFile(targetPath);
+      await ref
+          .read(editorControllerProvider.notifier)
+          .openFile(targetPath, forceReload: true);
       return;
     }
 
@@ -187,7 +189,9 @@ final class EditorFileActions {
             ref.read(appPathsProvider).defaultWorkspaceDir.path,
             fileName,
           );
-      await ref.read(editorControllerProvider.notifier).openFile(entry.path);
+      await ref
+          .read(editorControllerProvider.notifier)
+          .openFile(entry.path, forceReload: true);
     } catch (error) {
       AppNotifier.showException(error);
     }

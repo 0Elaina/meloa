@@ -41,6 +41,8 @@ export async function mountEditor(
         return true;
       }
 
+      activeCrepe?.setReadonly(true);
+
       const nextHost = document.createElement('div');
       nextHost.className = 'meloa-doc-host';
       nextHost.dataset.hidden = 'true';
@@ -97,6 +99,7 @@ export async function mountEditor(
         await nextCrepe.create();
       } catch (err) {
         await destroyInstance(nextCrepe, nextHost);
+        activeCrepe?.setReadonly(false);
         const message = err instanceof Error ? err.message : String(err);
         postBridgeEvent({ type: 'error', message: `文档渲染失败: ${message}` });
         return false;
@@ -104,6 +107,7 @@ export async function mountEditor(
 
       if (seq !== loadSeq) {
         await destroyInstance(nextCrepe, nextHost);
+        activeCrepe?.setReadonly(false);
         return false;
       }
 
@@ -131,6 +135,10 @@ export async function mountEditor(
     },
 
     applyTheme: applyEditorTheme,
+
+    setReadonly(readonly: boolean): void {
+      activeCrepe?.setReadonly(readonly);
+    },
 
     focus(): void {
       activeHost?.querySelector<HTMLElement>('.ProseMirror')?.focus();

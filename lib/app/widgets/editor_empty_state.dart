@@ -12,8 +12,8 @@ class EditorEmptyState extends StatelessWidget {
     required this.onCreateFile,
   });
 
-  final VoidCallback onOpenFile;
-  final VoidCallback onCreateFile;
+  final VoidCallback? onOpenFile;
+  final VoidCallback? onCreateFile;
 
   @override
   Widget build(BuildContext context) {

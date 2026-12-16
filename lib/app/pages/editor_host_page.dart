@@ -116,9 +116,10 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
   }
 
   Widget _buildCanvas(EditorDocumentState editorState) {
+    final busy = editorState.isLoading;
     final emptyState = EditorEmptyState(
-      onOpenFile: _openFile,
-      onCreateFile: _createFile,
+      onOpenFile: busy ? null : _openFile,
+      onCreateFile: busy ? null : _createFile,
     );
     return Column(
       children: [
@@ -156,6 +157,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     BuildContext context,
     EditorDocumentState editorState,
   ) {
+    final busy = editorState.isLoading;
     return Row(
       children: [
         Expanded(
@@ -164,7 +166,7 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
             child: editorState.hasDocument
                 ? _DocumentStatusChip(
                     editorState: editorState,
-                    onClose: _closeFile,
+                    onClose: busy ? null : _closeFile,
                   )
                 : const SizedBox.shrink(),
           ),
@@ -172,18 +174,18 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
         _ToolbarIconButton(
           icon: LucideIcons.folderOpen,
           tooltip: '打开文档',
-          onPressed: _openFile,
+          onPressed: busy ? null : _openFile,
         ),
         _ToolbarIconButton(
           icon: LucideIcons.filePlus,
           tooltip: '新建文档',
-          onPressed: _createFile,
+          onPressed: busy ? null : _createFile,
         ),
         if (editorState.hasDocument)
           _ToolbarIconButton(
             icon: LucideIcons.save,
             tooltip: '保存 (Ctrl+S)',
-            onPressed: editorState.isSaving ? null : _saveFile,
+            onPressed: (busy || editorState.isSaving) ? null : _saveFile,
           ),
         const ThemeMenuButton(),
         const SizedBox(width: 4),
@@ -196,10 +198,14 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
     EditorDocumentState editorState,
   ) {
     final tokens = context.meloaTokens;
+    final busy = editorState.isLoading;
     return AppBar(
       titleSpacing: 16,
       title: editorState.hasDocument
-          ? _DocumentStatusChip(editorState: editorState, onClose: _closeFile)
+          ? _DocumentStatusChip(
+              editorState: editorState,
+              onClose: busy ? null : _closeFile,
+            )
           : Text('Meloa', style: Theme.of(context).textTheme.titleMedium),
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
@@ -209,18 +215,18 @@ class _EditorHostPageState extends ConsumerState<EditorHostPage> {
         IconButton(
           tooltip: '打开文档',
           icon: const Icon(LucideIcons.folderOpen, size: 18),
-          onPressed: _openFile,
+          onPressed: busy ? null : _openFile,
         ),
         IconButton(
           tooltip: '新建文档',
           icon: const Icon(LucideIcons.filePlus, size: 18),
-          onPressed: _createFile,
+          onPressed: busy ? null : _createFile,
         ),
         if (editorState.hasDocument)
           IconButton(
             tooltip: '保存',
             icon: const Icon(LucideIcons.save, size: 18),
-            onPressed: editorState.isSaving ? null : _saveFile,
+            onPressed: (busy || editorState.isSaving) ? null : _saveFile,
           ),
         const ThemeMenuButton(),
       ],
@@ -232,7 +238,7 @@ class _DocumentStatusChip extends StatelessWidget {
   const _DocumentStatusChip({required this.editorState, required this.onClose});
 
   final EditorDocumentState editorState;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {

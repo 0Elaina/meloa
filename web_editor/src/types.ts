@@ -30,6 +30,7 @@ export interface MeloaEditorGlobalApi {
   loadDocument: (payload: EditorLoadPayload) => Promise<boolean>;
   getMarkdown: () => EditorMarkdownSnapshot;
   applyTheme: (payload: EditorThemePayload) => void;
+  setReadonly: (readonly: boolean) => void;
   focus: () => void;
 }
 
