@@ -1,6 +1,7 @@
 import { Crepe } from '@milkdown/crepe';
 import { postBridgeEvent } from './bridge';
 import { createImageAssetHandlers } from './image_assets';
+import { resetEditorScroll } from './smooth_scroll';
 import { applyEditorTheme } from './theme';
 import type {
   EditorEditCommand,
@@ -120,7 +121,7 @@ export async function mountEditor(
       revision = 0;
       delete nextHost.dataset.hidden;
       await destroyInstance(prevCrepe, prevHost);
-      window.scrollTo({ top: 0 });
+      resetEditorScroll();
       return true;
     },
 

@@ -76,7 +76,7 @@ class _EditorWebViewState extends ConsumerState<EditorWebView> {
       initialSettings: InAppWebViewSettings(
         javaScriptEnabled: true,
         transparentBackground: false,
-        scrollMultiplier: 3,
+        scrollMultiplier: 1,
         isInspectable: kDebugMode,
         supportZoom: false,
       ),

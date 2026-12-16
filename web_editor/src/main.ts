@@ -9,6 +9,7 @@ import {
   registerEditorBridge,
 } from './bridge';
 import { mountEditor } from './editor';
+import { initSmoothScroll } from './smooth_scroll';
 
 async function bootstrap(): Promise<void> {
   const root = document.querySelector<HTMLElement>('#app');
@@ -18,6 +19,7 @@ async function bootstrap(): Promise<void> {
   }
 
   bindEditorDomGuards();
+  initSmoothScroll();
 
   try {
     const api = await mountEditor(root);
